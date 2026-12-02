@@ -1,0 +1,6 @@
+{
+  "name": "Takt — Habit Tracker",
+  "description": "Minimalistischer, mobile-first Habit-Tracker im Dark-Mode mit Block-Aufteilung, integriertem Timer, 7-Tage-Historie, Streaks und JSON-Backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
