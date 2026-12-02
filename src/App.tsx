@@ -20,6 +20,7 @@ import { MonthCalendar } from './components/MonthCalendar';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsView } from './components/SettingsView';
 import { useHabitTimers } from './hooks/useHabitTimers';
+import { getTranslations, isRtlLanguage } from './i18n/translations';
 import type {
   AppSettings,
   AppTab,
@@ -93,6 +94,15 @@ export default function App() {
     }, 3400);
   }, []);
 
+  const lang = settings.language;
+  const t = useMemo(() => getTranslations(lang), [lang]);
+
+  // Keep <html lang> and RTL direction in sync with the chosen language
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = isRtlLanguage(lang) ? 'rtl' : 'ltr';
+  }, [lang]);
+
   // Persist to localStorage on changes
   useEffect(() => {
     saveHabits(habits);
@@ -138,9 +148,9 @@ export default function App() {
         };
       });
 
-      showToast(`Block abgeschlossen — ${targetHabit.name}`);
+      showToast(t.toastBlockDone(targetHabit.name));
     },
-    [habits, selectedDate, settings.hapticsEnabled, settings.soundEnabled, showToast]
+    [habits, selectedDate, settings.hapticsEnabled, settings.soundEnabled, showToast, t]
   );
 
   const { timers, startOrResume, pause, reset } = useHabitTimers({
@@ -205,7 +215,7 @@ export default function App() {
           prev.map((h) => (h.id === existingId ? { ...h, ...values } : h))
         );
         reset(existingId);
-        showToast(`„${values.name}“ gespeichert`);
+        showToast(t.toastHabitSaved(values.name));
       } else {
         const created: Habit = {
           id:
@@ -216,10 +226,10 @@ export default function App() {
           createdAt: getTodayKey(),
         };
         setHabits((prev) => [...prev, created]);
-        showToast(`„${values.name}“ hinzugefügt`);
+        showToast(t.toastHabitAdded(values.name));
       }
     },
-    [reset, showToast]
+    [reset, showToast, t]
   );
 
   // Delete habit and clean up its log entries
@@ -241,10 +251,10 @@ export default function App() {
         return next;
       });
       if (removed) {
-        showToast(`„${removed.name}“ gelöscht`);
+        showToast(t.toastHabitDeleted(removed.name));
       }
     },
-    [habits, reset, showToast]
+    [habits, reset, showToast, t]
   );
 
   // Category CRUD
@@ -259,10 +269,10 @@ export default function App() {
         color: normalizeHexColor(color),
       };
       setCategories((prev) => [...prev, created]);
-      showToast(`Kategorie „${created.name}“ erstellt`);
+      showToast(t.toastCategoryCreated(created.name));
       return created;
     },
-    [showToast]
+    [showToast, t]
   );
 
   const handleUpdateCategory = useCallback(
@@ -302,10 +312,10 @@ export default function App() {
         setEditingCategoryId(null);
       }
       if (target) {
-        showToast(`Kategorie „${target.name}“ entfernt`);
+        showToast(t.toastCategoryRemoved(target.name));
       }
     },
-    [categories, categoryFilter, editingCategoryId, showToast]
+    [categories, categoryFilter, editingCategoryId, showToast, t]
   );
 
   const handleCommitInlineCategory = useCallback(() => {
@@ -318,7 +328,7 @@ export default function App() {
       color: editingCategoryColor,
     });
     setEditingCategoryId(null);
-    showToast(`Kategorie gespeichert: „${resolvedName}“`);
+    showToast(t.toastCategorySaved(resolvedName));
   }, [
     categories,
     editingCategoryColor,
@@ -326,6 +336,7 @@ export default function App() {
     editingCategoryId,
     handleUpdateCategory,
     showToast,
+    t,
   ]);
 
   const handleResetCategories = useCallback(() => {
@@ -336,8 +347,8 @@ export default function App() {
       prev.map((h) => (defaultIds.has(h.accent) ? h : { ...h, accent: defaults[0].id }))
     );
     setCategoryFilter('all');
-    showToast('Standard-Kategorien wiederhergestellt');
-  }, [showToast]);
+    showToast(t.toastDefaultCategories);
+  }, [showToast, t]);
 
   const handleImportBackup = useCallback(
     (payload: BackupPayload) => {
@@ -348,7 +359,8 @@ export default function App() {
         setCategories(payload.categories);
       }
       setCategoryFilter('all');
-      showToast(`Backup mit ${payload.habits.length} Habits importiert`);
+      const nextT = getTranslations(payload.settings.language);
+      showToast(nextT.backupImportedMsg(payload.habits.length));
     },
     [showToast]
   );
@@ -369,8 +381,8 @@ export default function App() {
     setHabits(
       starter.map((h) => (validIds.has(h.accent) ? h : { ...h, accent: fallbackId }))
     );
-    showToast('Beispiel-Habits geladen');
-  }, [categories, showToast]);
+    showToast(t.toastStarterLoaded);
+  }, [categories, showToast, t]);
 
   const openCreateSheet = () => {
     setEditingHabit(null);
@@ -490,7 +502,7 @@ export default function App() {
           </button>
 
           {/* Zone 2: Clean Single-Line Nav Links */}
-          <nav aria-label="Hauptnavigation" className="flex items-center gap-8 text-sm font-medium">
+          <nav aria-label="Navigation" className="flex items-center gap-8 text-sm font-medium">
             <button
               type="button"
               onClick={() => setActiveTab('today')}
@@ -500,7 +512,7 @@ export default function App() {
                   : 'text-[#98A2B3] hover:text-[#F4F6F8]'
               }`}
             >
-              Heute
+              {t.navToday}
               {activeTab === 'today' && (
                 <span className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-[#C4F82A]" />
               )}
@@ -514,7 +526,7 @@ export default function App() {
                   : 'text-[#98A2B3] hover:text-[#F4F6F8]'
               }`}
             >
-              Verlauf
+              {t.navHistory}
               {activeTab === 'history' && (
                 <span className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-[#C4F82A]" />
               )}
@@ -528,7 +540,7 @@ export default function App() {
                   : 'text-[#98A2B3] hover:text-[#F4F6F8]'
               }`}
             >
-              Einstellungen
+              {t.navSettings}
               {activeTab === 'settings' && (
                 <span className="absolute inset-x-0 -bottom-[17px] h-0.5 bg-[#C4F82A]" />
               )}
@@ -543,7 +555,7 @@ export default function App() {
               className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#C4F82A] px-4 text-sm font-semibold text-[#0B0D10] transition-transform hover:brightness-105 active:scale-[0.98] whitespace-nowrap shrink-0"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
-              <span>Neues Habit</span>
+              <span>{t.newHabit}</span>
             </button>
           </div>
         </div>
@@ -561,14 +573,14 @@ export default function App() {
         </button>
 
         <div className="flex items-center gap-2 shrink-0">
-          <PWAInstallButton variant="compact" />
+          <PWAInstallButton variant="compact" t={t} />
           <button
             type="button"
             onClick={openCreateSheet}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#C4F82A] px-3.5 text-sm font-semibold text-[#0B0D10] transition-transform active:scale-[0.97] whitespace-nowrap shrink-0"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
-            <span>Neu</span>
+            <span>{t.newShort}</span>
           </button>
         </div>
       </header>
@@ -585,7 +597,7 @@ export default function App() {
             <div className="flex min-w-0 items-center gap-2.5">
               <Timer className="h-4 w-4 shrink-0 text-[#C4F82A]" aria-hidden="true" />
               <span className="truncate text-sm font-medium text-[#F4F6F8]">
-                Timer aktiv: {runningTimers[0].habit.name}
+                {t.timerActiveBanner(runningTimers[0].habit.name)}
               </span>
             </div>
             <span className="font-mono-tabular shrink-0 text-sm font-semibold text-[#C4F82A]">
@@ -594,7 +606,7 @@ export default function App() {
           </button>
         )}
 
-        {/* TAB 1: HEUTE (Daily Tracker & Calendar) */}
+        {/* TAB 1: TODAY (Daily Tracker & Calendar) */}
         {activeTab === 'today' && (
           <div className="space-y-6">
             {/* Hero Summary + Week Strip + Expandable Month Calendar */}
@@ -603,7 +615,7 @@ export default function App() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <h1 className="text-xl font-bold tracking-tight text-[#F4F6F8] sm:text-2xl [text-wrap:balance]">
-                      {formatReadableDate(selectedDate)}
+                      {formatReadableDate(selectedDate, t, lang)}
                     </h1>
                     {selectedDate !== todayKey && (
                       <button
@@ -611,18 +623,18 @@ export default function App() {
                         onClick={() => setSelectedDate(todayKey)}
                         className="text-xs font-medium text-[#C4F82A] underline underline-offset-4 hover:brightness-110 whitespace-nowrap"
                       >
-                        Zu Heute
+                        {t.backToToday}
                       </button>
                     )}
                   </div>
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-[#98A2B3] tabular-nums">
                     <span>
-                      {daySummary.completedCount} von {daySummary.totalCount} Zielen erreicht
+                      {t.goalsReached(daySummary.completedCount, daySummary.totalCount)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      Gesamt-Serie: {overallStreak.current}{' '}
-                      {overallStreak.current === 1 ? 'Tag' : 'Tage'}
+                      {t.overallStreakLabel}: {overallStreak.current}{' '}
+                      {overallStreak.current === 1 ? t.daySingular : t.dayPlural}
                     </span>
                   </p>
                 </div>
@@ -680,7 +692,7 @@ export default function App() {
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <span className="pl-1.5 text-xs text-[#98A2B3] tabular-nums">
-                    {formatShortDate(weekDays[0])} – {formatShortDate(weekDays[6])}
+                    {formatShortDate(weekDays[0], lang)} – {formatShortDate(weekDays[6], lang)}
                   </span>
                 </div>
 
@@ -695,7 +707,7 @@ export default function App() {
                   }`}
                 >
                   <Calendar className="h-4 w-4" aria-hidden="true" />
-                  <span>Kalender</span>
+                  <span>{t.calendar}</span>
                 </button>
               </div>
 
@@ -706,6 +718,8 @@ export default function App() {
                   logs={logs}
                   categories={categories}
                   selectedDate={selectedDate}
+                  lang={lang}
+                  t={t}
                   onSelectDate={(dk) => {
                     setSelectedDate(dk);
                     setShowCalendar(false);
@@ -755,7 +769,7 @@ export default function App() {
                               : 'text-[#98A2B3]'
                         }`}
                       >
-                        {getWeekdayShort(dateKey)}
+                        {getWeekdayShort(dateKey, lang)}
                       </span>
                       <span className="font-mono-tabular mt-1.5 text-sm font-bold leading-none">
                         {getDayNumber(dateKey)}
@@ -787,31 +801,24 @@ export default function App() {
             {/* Habits Grouped by Dynamic Customizable Categories */}
             {habits.length === 0 ? (
               <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] px-6 py-12 text-center">
-                <h2 className="text-lg font-semibold text-[#F4F6F8]">
-                  Noch keine Habits angelegt
-                </h2>
-                <p className="mx-auto mt-2 max-w-sm text-sm text-[#98A2B3]">
-                  Starte mit deinem ersten Ziel — wähle Wochentage oder einen festen Rhythmus
-                  sowie Wiederholungen oder Minuten mit Timer.
-                </p>
+                <h2 className="text-lg font-semibold text-[#F4F6F8]">{t.noHabitsTitle}</h2>
+                <p className="mx-auto mt-2 max-w-sm text-sm text-[#98A2B3]">{t.noHabitsDesc}</p>
                 <button
                   type="button"
                   onClick={openCreateSheet}
                   className="mt-6 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#C4F82A] px-6 text-sm font-semibold text-[#0B0D10] transition-transform active:scale-[0.98]"
                 >
                   <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
-                  <span>Erstes Habit erstellen</span>
+                  <span>{t.createFirstHabit}</span>
                 </button>
               </div>
             ) : scheduledHabits.length === 0 ? (
               <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] px-6 py-10 text-center">
                 <h2 className="text-base font-semibold text-[#F4F6F8]">
-                  Keine Habits für {formatReadableDate(selectedDate)} geplant
+                  {t.noScheduledForDate(formatReadableDate(selectedDate, t, lang))}
                 </h2>
                 <p className="mx-auto mt-1.5 max-w-sm text-sm text-[#98A2B3]">
-                  {selectedDate < todayKey
-                    ? 'Deine aktuellen Habits wurden erst zu einem späteren Zeitpunkt erstellt oder sind an diesem Tag nicht eingeplant.'
-                    : 'An diesem Tag stehen laut deinem Wochen- oder Monatsrhythmus keine Habits an.'}
+                  {selectedDate < todayKey ? t.noScheduledPastHint : t.noScheduledFutureHint}
                 </p>
                 {selectedDate !== todayKey && (
                   <button
@@ -819,7 +826,7 @@ export default function App() {
                     onClick={() => setSelectedDate(todayKey)}
                     className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#C4F82A] px-5 text-sm font-semibold text-[#0B0D10] transition-transform active:scale-[0.98]"
                   >
-                    Zurück zu Heute
+                    {t.backToToday}
                   </button>
                 )}
               </div>
@@ -829,7 +836,7 @@ export default function App() {
                 {activeCategories.length > 1 && (
                   <div
                     role="tablist"
-                    aria-label="Nach Kategorie filtern"
+                    aria-label={t.categoriesTitle}
                     className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
                   >
                     <button
@@ -843,7 +850,7 @@ export default function App() {
                           : 'border-white/[0.08] bg-[#14171D] text-[#D0D5DD] hover:border-white/[0.16]'
                       }`}
                     >
-                      Alle ({scheduledHabits.length})
+                      {t.all} ({scheduledHabits.length})
                     </button>
                     {activeCategories.map((cat) => {
                       const count = scheduledHabits.filter(
@@ -974,7 +981,8 @@ export default function App() {
                               {category.name}
                             </h2>
                             <span className="text-xs text-[#98A2B3] tabular-nums whitespace-nowrap">
-                              · {items.length} {items.length === 1 ? 'Habit' : 'Habits'}
+                              · {items.length}{' '}
+                              {items.length === 1 ? t.habitSingular : t.habitPlural}
                             </span>
                             <button
                               type="button"
@@ -983,7 +991,7 @@ export default function App() {
                                 setEditingCategoryDraft(category.name);
                                 setEditingCategoryColor(category.color);
                               }}
-                              aria-label={`Kategorie „${category.name}“ bearbeiten`}
+                              aria-label={category.name}
                               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#98A2B3] transition-colors hover:bg-white/[0.06] hover:text-[#F4F6F8] active:scale-[0.96]"
                             >
                               <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -1000,6 +1008,8 @@ export default function App() {
                             category={category}
                             logs={logs}
                             dateKey={selectedDate}
+                            lang={lang}
+                            t={t}
                             timer={timers[habit.id]}
                             onToggleBlock={handleToggleBlock}
                             onToggleAll={handleToggleAll}
@@ -1016,7 +1026,7 @@ export default function App() {
               </div>
             )}
 
-            {/* Collapsible List of Habits Scheduled on Other Days (so every habit stays editable anytime) */}
+            {/* Collapsible List of Habits Scheduled on Other Days */}
             {unscheduledHabits.length > 0 && (
               <div className="border-t border-white/[0.08] pt-4">
                 <button
@@ -1025,9 +1035,7 @@ export default function App() {
                   aria-expanded={showOtherHabits}
                   className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-1 text-left text-sm font-medium text-[#98A2B3] transition-colors hover:text-[#F4F6F8]"
                 >
-                  <span>
-                    An anderen Tagen geplant ({unscheduledHabits.length})
-                  </span>
+                  <span>{t.scheduledOtherDays(unscheduledHabits.length)}</span>
                   <ChevronDown
                     className={`h-4 w-4 transition-transform duration-150 ${
                       showOtherHabits ? 'rotate-180' : ''
@@ -1052,16 +1060,16 @@ export default function App() {
                             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-[#98A2B3]">
                               <span style={{ color: cat.color }}>{cat.name}</span>
                               <span aria-hidden="true">·</span>
-                              <span>{formatScheduleSummary(habit)}</span>
+                              <span>{formatScheduleSummary(habit, t, lang)}</span>
                               <span aria-hidden="true">·</span>
-                              <span>ab {formatShortDate(habit.createdAt)}</span>
+                              <span>{t.fromDate(formatShortDate(habit.createdAt, lang))}</span>
                             </p>
                           </div>
 
                           <button
                             type="button"
                             onClick={() => openEditSheet(habit)}
-                            aria-label={`${habit.name} bearbeiten`}
+                            aria-label={`${habit.name} — ${t.editHabitTitle}`}
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#98A2B3] transition-colors hover:bg-white/[0.06] hover:text-[#F4F6F8]"
                           >
                             <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -1083,20 +1091,22 @@ export default function App() {
                   className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.16] bg-[#14171D]/60 px-4 text-sm font-medium text-[#D0D5DD] transition-colors hover:border-white/[0.28] hover:text-[#F4F6F8] active:scale-[0.98]"
                 >
                   <Plus className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
-                  <span>Weiteres Habit hinzufügen</span>
+                  <span>{t.addAnotherHabit}</span>
                 </button>
               </div>
             )}
           </div>
         )}
 
-        {/* TAB 2: VERLAUF */}
+        {/* TAB 2: HISTORY */}
         {activeTab === 'history' && (
           <HistoryView
             habits={habits}
             logs={logs}
             categories={categories}
             selectedDate={selectedDate}
+            lang={lang}
+            t={t}
             onSelectDate={(dk) => {
               setSelectedDate(dk);
               setActiveTab('today');
@@ -1104,13 +1114,14 @@ export default function App() {
           />
         )}
 
-        {/* TAB 3: EINSTELLUNGEN */}
+        {/* TAB 3: SETTINGS */}
         {activeTab === 'settings' && (
           <SettingsView
             habits={habits}
             logs={logs}
             settings={settings}
             categories={categories}
+            t={t}
             onUpdateSettings={setSettings}
             onAddCategory={handleAddCategory}
             onUpdateCategory={handleUpdateCategory}
@@ -1138,7 +1149,7 @@ export default function App() {
             }`}
           >
             <CheckCircle2 className="h-[22px] w-[22px]" aria-hidden="true" />
-            <span className="text-[11px] font-medium leading-none">Heute</span>
+            <span className="text-[11px] font-medium leading-none">{t.navToday}</span>
           </button>
 
           <button
@@ -1150,7 +1161,7 @@ export default function App() {
             }`}
           >
             <BarChart3 className="h-[22px] w-[22px]" aria-hidden="true" />
-            <span className="text-[11px] font-medium leading-none">Verlauf</span>
+            <span className="text-[11px] font-medium leading-none">{t.navHistory}</span>
           </button>
 
           <button
@@ -1162,7 +1173,7 @@ export default function App() {
             }`}
           >
             <Settings className="h-[22px] w-[22px]" aria-hidden="true" />
-            <span className="text-[11px] font-medium leading-none">Einstellungen</span>
+            <span className="text-[11px] font-medium leading-none">{t.navSettings}</span>
           </button>
         </div>
       </nav>
@@ -1172,6 +1183,8 @@ export default function App() {
         isOpen={sheetOpen}
         editingHabit={editingHabit}
         categories={categories}
+        lang={lang}
+        t={t}
         onAddCategory={handleAddCategory}
         onUpdateCategory={handleUpdateCategory}
         onClose={() => setSheetOpen(false)}
@@ -1192,7 +1205,7 @@ export default function App() {
       )}
 
       {/* Offline Connectivity Indicator */}
-      <OfflineIndicator />
+      <OfflineIndicator t={t} />
     </div>
   );
 }

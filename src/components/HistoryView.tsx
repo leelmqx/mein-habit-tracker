@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
+import type { LanguageCode, TranslationStrings } from '../i18n/translations';
 import type { Habit, HabitCategory, HabitLogs } from '../types';
 import {
   formatScheduleSummary,
@@ -23,6 +24,8 @@ interface HistoryViewProps {
   logs: HabitLogs;
   categories: HabitCategory[];
   selectedDate: string;
+  lang: LanguageCode;
+  t: TranslationStrings;
   onSelectDate: (dateKey: string) => void;
 }
 
@@ -31,6 +34,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   logs,
   categories,
   selectedDate,
+  lang,
+  t,
   onSelectDate,
 }) => {
   const todayKey = getTodayKey();
@@ -81,34 +86,32 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     <section className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#F4F6F8] [text-wrap:balance]">
-          Kalender, 7-Tage-Übersicht &amp; Streaks
+          {t.historyTitle}
         </h1>
-        <p className="mt-1 text-sm text-[#98A2B3]">
-          Alle Habits erscheinen ab ihrem Erstellungsdatum nach dem gewählten Rhythmus.
-        </p>
+        <p className="mt-1 text-sm text-[#98A2B3]">{t.historySubtitle}</p>
       </div>
 
       {/* KPI Summary Grid */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-4 sm:p-5">
-          <p className="text-xs text-[#98A2B3]">Gesamt-Serie</p>
+          <p className="text-xs text-[#98A2B3]">{t.overallStreakLabel}</p>
           <p className="mt-1.5 font-mono-tabular text-2xl font-bold text-[#C4F82A]">
             {overallStreak.current}{' '}
             <span className="font-sans text-sm font-medium text-[#D0D5DD]">
-              {overallStreak.current === 1 ? 'Tag' : 'Tage'}
+              {overallStreak.current === 1 ? t.daySingular : t.dayPlural}
             </span>
           </p>
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-4 sm:p-5">
-          <p className="text-xs text-[#98A2B3]">7-Tage-Schnitt</p>
+          <p className="text-xs text-[#98A2B3]">{t.avg7Days}</p>
           <p className="mt-1.5 font-mono-tabular text-2xl font-bold text-[#F4F6F8]">
             {avg7DayPct}%
           </p>
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-4 sm:p-5">
-          <p className="text-xs text-[#98A2B3]">Geplante Ziele (7T)</p>
+          <p className="text-xs text-[#98A2B3]">{t.plannedGoals7d}</p>
           <p className="mt-1.5 font-mono-tabular text-2xl font-bold text-[#F4F6F8]">
             {totalCompletedGoals7d}
             <span className="text-base font-medium text-[#98A2B3]">/{totalPossibleGoals7d}</span>
@@ -116,11 +119,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-4 sm:p-5">
-          <p className="text-xs text-[#98A2B3]">Längste Serie</p>
+          <p className="text-xs text-[#98A2B3]">{t.longestStreak}</p>
           <p className="mt-1.5 font-mono-tabular text-2xl font-bold text-[#F4F6F8]">
             {bestSingleStreak}{' '}
             <span className="font-sans text-sm font-medium text-[#98A2B3]">
-              {bestSingleStreak === 1 ? 'Tag' : 'Tage'}
+              {bestSingleStreak === 1 ? t.daySingular : t.dayPlural}
             </span>
           </p>
         </div>
@@ -133,14 +136,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           logs={logs}
           categories={categories}
           selectedDate={selectedDate}
+          lang={lang}
+          t={t}
           onSelectDate={onSelectDate}
         />
 
         {/* 7-Day Daily Completion Bar Chart */}
         <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#14171D] p-5">
           <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-base font-semibold text-[#F4F6F8]">Letzte 7 Tage</h2>
-            <span className="text-xs text-[#98A2B3]">Antippen zum Öffnen</span>
+            <h2 className="text-base font-semibold text-[#F4F6F8]">{t.last7Days}</h2>
+            <span className="text-xs text-[#98A2B3]">{t.tapToOpen}</span>
           </div>
 
           <div className="mt-5 grid grid-cols-7 gap-2 sm:gap-3">
@@ -153,8 +158,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   key={day.dateKey}
                   type="button"
                   onClick={() => onSelectDate(day.dateKey)}
-                  aria-label={`${getWeekdayShort(day.dateKey)} ${getDayNumber(day.dateKey)}.: ${
-                    hasDue ? `${day.pct}% erledigt` : 'keine Habits geplant'
+                  aria-label={`${getWeekdayShort(day.dateKey, lang)} ${getDayNumber(day.dateKey)}: ${
+                    hasDue ? `${day.pct}%` : '–'
                   }`}
                   className="group flex flex-col items-center rounded-xl py-2 transition-colors hover:bg-white/[0.05] active:scale-[0.97]"
                 >
@@ -180,7 +185,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       isToday ? 'text-[#C4F82A]' : 'text-[#D0D5DD]'
                     }`}
                   >
-                    {getWeekdayShort(day.dateKey)}
+                    {getWeekdayShort(day.dateKey, lang)}
                   </span>
                   <span className="font-mono-tabular text-[11px] text-[#98A2B3]">
                     {getDayNumber(day.dateKey)}
@@ -194,11 +199,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
       {/* Per-Habit 7-Day Matrix & Streaks */}
       <div className="space-y-3">
-        <h2 className="text-base font-semibold text-[#F4F6F8]">Habits im Detail</h2>
+        <h2 className="text-base font-semibold text-[#F4F6F8]">{t.habitsInDetail}</h2>
 
         {habits.length === 0 ? (
           <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-6 text-center text-sm text-[#98A2B3]">
-            Noch keine Habits angelegt. Erstelle dein erstes Habit in der Tagesansicht.
+            {t.historyNoHabits}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -220,9 +225,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                           {category.name}
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>{formatScheduleSummary(habit)}</span>
+                        <span>{formatScheduleSummary(habit, t, lang)}</span>
                         <span aria-hidden="true">·</span>
-                        <span>ab {formatShortDate(habit.createdAt)}</span>
+                        <span>{t.fromDate(formatShortDate(habit.createdAt, lang))}</span>
                       </p>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-[#98A2B3] shrink-0 tabular-nums">
@@ -230,10 +235,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         className="font-semibold text-[#D0D5DD]"
                         style={streak.current > 0 ? { color: category.color } : undefined}
                       >
-                        Serie: {streak.current}T
+                        {t.streakLabel}: {streak.current}
+                        {t.dayShort}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>Rekord: {streak.best}T</span>
+                      <span>
+                        {t.bestShort}: {streak.best}
+                        {t.dayShort}
+                      </span>
                     </div>
                   </div>
 
@@ -263,12 +272,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                           key={dateKey}
                           type="button"
                           onClick={() => onSelectDate(dateKey)}
-                          aria-label={`${habit.name} am ${getWeekdayShort(dateKey)} ${getDayNumber(
+                          aria-label={`${habit.name} — ${getWeekdayShort(dateKey, lang)} ${getDayNumber(
                             dateKey
-                          )}.: ${
+                          )}: ${
                             !scheduled
-                              ? 'nicht geplant'
-                              : `${p.completedBlocks} von ${p.totalBlocks} Blöcken`
+                              ? '–'
+                              : `${p.completedBlocks}/${p.totalBlocks}`
                           }`}
                           style={cellStyle}
                           className={`flex min-h-[54px] flex-col items-center justify-center rounded-xl border transition-transform active:scale-[0.95] ${
@@ -284,7 +293,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                           }`}
                         >
                           <span className="text-[11px] leading-none">
-                            {getWeekdayShort(dateKey)}
+                            {getWeekdayShort(dateKey, lang)}
                           </span>
                           <span className="mt-1.5 flex h-4 items-center justify-center font-mono-tabular text-[11px] leading-none">
                             {!scheduled ? (

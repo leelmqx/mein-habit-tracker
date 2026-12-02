@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { LanguageCode, TranslationStrings } from '../i18n/translations';
 import type { Habit, HabitCategory, HabitLogs } from '../types';
 import {
   formatMonthYear,
@@ -19,6 +20,8 @@ interface MonthCalendarProps {
   logs: HabitLogs;
   categories: HabitCategory[];
   selectedDate: string;
+  lang: LanguageCode;
+  t: TranslationStrings;
   onSelectDate: (dateKey: string) => void;
 }
 
@@ -27,6 +30,8 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   logs,
   categories,
   selectedDate,
+  lang,
+  t,
   onSelectDate,
 }) => {
   const todayKey = getTodayKey();
@@ -79,7 +84,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
 
         <div className="flex items-center gap-2.5">
           <h2 className="text-base font-semibold tracking-tight text-[#F4F6F8]">
-            {formatMonthYear(viewYear, viewMonth)}
+            {formatMonthYear(viewYear, viewMonth, lang)}
           </h2>
           {!isCurrentMonth && (
             <button
@@ -91,7 +96,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
               }}
               className="text-xs font-medium text-[#C4F82A] underline underline-offset-4 hover:brightness-110 whitespace-nowrap"
             >
-              Heute
+              {t.today}
             </button>
           )}
         </div>
@@ -99,18 +104,18 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
         <button
           type="button"
           onClick={handleNextMonth}
-          aria-label="Nächster Monat"
+          aria-label="Next"
           className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.08] bg-[#1C2029] text-[#D0D5DD] transition-colors hover:bg-[#262B37] hover:text-[#F4F6F8] active:scale-[0.96]"
         >
           <ChevronRight className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Weekday Column Labels (Mo..So) */}
+      {/* Weekday Column Labels */}
       <div className="mt-4 grid grid-cols-7 gap-1 text-center">
         {WEEKDAY_ORDER.map((dayIdx) => (
           <span key={dayIdx} className="py-1 text-[11px] font-medium text-[#98A2B3]">
-            {getWeekdayShortByIndex(dayIdx)}
+            {getWeekdayShortByIndex(dayIdx, lang)}
           </span>
         ))}
       </div>
@@ -133,10 +138,11 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
               type="button"
               onClick={() => onSelectDate(dateKey)}
               aria-pressed={isSelected}
-              aria-label={`${getDayNumber(dateKey)}. ${formatMonthYear(
+              aria-label={`${getDayNumber(dateKey)} ${formatMonthYear(
                 parseDateKey(dateKey).getFullYear(),
-                parseDateKey(dateKey).getMonth()
-              )}: ${completedCount} von ${dueCount} Habits erledigt`}
+                parseDateKey(dateKey).getMonth(),
+                lang
+              )}: ${t.goalsReached(completedCount, dueCount)}`}
               className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition-colors active:scale-[0.96] ${
                 isSelected
                   ? 'border-[#C4F82A] bg-[#C4F82A] text-[#0B0D10] font-semibold'
@@ -186,8 +192,8 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
 
       {/* Subtle Unboxed Legend */}
       <p className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#98A2B3]">
-        <span>Neue Habits erscheinen ab ihrem Erstellungsdatum.</span>
-        <span>Heller Punkt = erledigt · Dezenter Punkt = geplant</span>
+        <span>{t.calendarLegendCreated}</span>
+        <span>{t.calendarLegendDots}</span>
       </p>
     </div>
   );

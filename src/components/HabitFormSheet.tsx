@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Minus, Pipette, Plus, Trash2, X } from 'lucide-react';
+import type { LanguageCode, TranslationStrings } from '../i18n/translations';
 import type { Habit, HabitCategory, HabitFrequency, HabitUnit } from '../types';
 import {
   ALL_WEEKDAYS,
@@ -7,9 +8,9 @@ import {
   formatScheduleSummary,
   formatShortDate,
   formatUnitShort,
-  FREQUENCY_OPTIONS,
   getBlockSizes,
   getContrastInk,
+  getFrequencyOptions,
   getTodayKey,
   getWeekdayShortByIndex,
   parseDateKey,
@@ -32,6 +33,8 @@ interface HabitFormSheetProps {
   isOpen: boolean;
   editingHabit: Habit | null;
   categories: HabitCategory[];
+  lang: LanguageCode;
+  t: TranslationStrings;
   onAddCategory: (name: string, color: string) => HabitCategory;
   onUpdateCategory: (categoryId: string, patch: { name?: string; color?: string }) => void;
   onClose: () => void;
@@ -45,6 +48,8 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
   isOpen,
   editingHabit,
   categories,
+  lang,
+  t,
   onAddCategory,
   onUpdateCategory,
   onClose,
@@ -128,7 +133,8 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
   const effectiveBlockCount = useBlocks ? Math.max(2, Math.min(maxBlocks, blockCount)) : 1;
   const previewSizes = getBlockSizes(safeGoal, effectiveBlockCount);
   const allEqual = previewSizes.every((s) => s === previewSizes[0]);
-  const unitShort = formatUnitShort(unit);
+  const unitShort = formatUnitShort(unit, t);
+  const frequencyOptions = getFrequencyOptions(t);
 
   const handleUnitChange = (nextUnit: HabitUnit) => {
     setUnit(nextUnit);
@@ -204,7 +210,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
   const handleCreateNewCategory = () => {
     const trimmed = newCatName.trim();
     if (!trimmed) {
-      setError('Bitte gib einen Namen für die neue Kategorie ein.');
+      setError(t.errCategoryNameRequired);
       return;
     }
     const created = onAddCategory(trimmed, newCatColor);
@@ -219,11 +225,11 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Bitte gib einen Namen für das Habit ein.');
+      setError(t.errHabitNameRequired);
       return;
     }
     if (!Number.isFinite(dailyGoal) || dailyGoal < 1) {
-      setError('Das Tagesziel muss mindestens 1 sein.');
+      setError(t.errGoalMinOne);
       return;
     }
 
@@ -254,11 +260,15 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
   const isCategoryDirty =
     categoryDraft.trim().length > 0 && categoryDraft.trim() !== selectedCategory.name;
 
-  const schedulePreview = formatScheduleSummary({
-    frequency,
-    weekdays,
-    createdAt: startDateKey,
-  });
+  const schedulePreview = formatScheduleSummary(
+    {
+      frequency,
+      weekdays,
+      createdAt: startDateKey,
+    },
+    t,
+    lang
+  );
 
   return (
     <div
@@ -278,12 +288,12 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
         {/* Sheet Header */}
         <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-6 py-4">
           <h2 id="habit-sheet-title" className="text-lg font-semibold text-[#F4F6F8]">
-            {editingHabit ? 'Habit bearbeiten' : 'Neues Habit'}
+            {editingHabit ? t.editHabitTitle : t.newHabitTitle}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Schließen"
+            aria-label={t.close}
             className="flex h-11 w-11 items-center justify-center rounded-xl text-[#98A2B3] transition-colors hover:bg-white/[0.06] hover:text-[#F4F6F8]"
           >
             <X className="h-5 w-5" />
@@ -308,7 +318,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
           {/* Name */}
           <div>
             <label htmlFor="habit-name" className="block text-sm font-medium text-[#D0D5DD]">
-              Name
+              {t.nameLabel}
             </label>
             <input
               id="habit-name"
@@ -318,7 +328,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                 setName(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="z. B. Liegestütze, Meditieren, Lesen"
+              placeholder={t.namePlaceholder}
               maxLength={60}
               autoFocus
               className="mt-2 min-h-[48px] w-full rounded-xl border border-white/[0.12] bg-[#0B0D10] px-4 text-base text-[#F4F6F8] placeholder:text-[#667085] focus:border-[#C4F82A] focus:outline-none"
@@ -328,12 +338,12 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
           {/* Schedule: 1-Click Interval Presets & 1-Click Weekdays */}
           <div className="border-t border-white/[0.08] pt-5">
             <span className="block text-sm font-medium text-[#D0D5DD]">
-              Rhythmus &amp; Wochentage
+              {t.scheduleSectionTitle}
             </span>
 
             {/* 1-Click Frequency Options */}
             <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {FREQUENCY_OPTIONS.map((opt) => {
+              {frequencyOptions.map((opt) => {
                 const active = frequency === opt.id;
                 return (
                   <button
@@ -355,9 +365,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
 
             {/* 1-Click Weekday Toggles */}
             <div className="mt-3">
-              <span className="block text-xs text-[#98A2B3]">
-                Wochentage per Klick auswählen
-              </span>
+              <span className="block text-xs text-[#98A2B3]">{t.weekdaysClickHint}</span>
               <div className="mt-1.5 grid grid-cols-7 gap-1.5">
                 {WEEKDAY_ORDER.map((dayIdx) => {
                   const isActive =
@@ -369,14 +377,14 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                       type="button"
                       onClick={() => handleToggleWeekday(dayIdx)}
                       aria-pressed={isActive}
-                      aria-label={getWeekdayShortByIndex(dayIdx)}
+                      aria-label={getWeekdayShortByIndex(dayIdx, lang)}
                       className={`min-h-[44px] rounded-xl border text-xs font-semibold transition-colors active:scale-[0.96] ${
                         isActive
                           ? 'border-transparent bg-[#C4F82A] text-[#0B0D10]'
                           : 'border-white/[0.1] bg-[#1C2029] text-[#D0D5DD] hover:border-white/[0.2] hover:text-[#F4F6F8]'
                       }`}
                     >
-                      {getWeekdayShortByIndex(dayIdx)}
+                      {getWeekdayShortByIndex(dayIdx, lang)}
                     </button>
                   );
                 })}
@@ -384,13 +392,14 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
             </div>
 
             <p className="mt-2.5 text-xs text-[#D0D5DD] tabular-nums">
-              Zeitplan: {schedulePreview} · ab {formatShortDate(startDateKey)}
+              {t.schedulePreviewLabel}: {schedulePreview} ·{' '}
+              {t.fromDate(formatShortDate(startDateKey, lang))}
             </p>
           </div>
 
           {/* Unit Segmented Control */}
           <div className="border-t border-white/[0.08] pt-5">
-            <span className="block text-sm font-medium text-[#D0D5DD]">Einheit</span>
+            <span className="block text-sm font-medium text-[#D0D5DD]">{t.unitLabel}</span>
             <div className="mt-2 grid grid-cols-2 gap-2 rounded-xl border border-white/[0.08] bg-[#0B0D10] p-1.5">
               <button
                 type="button"
@@ -401,7 +410,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                     : 'text-[#98A2B3] hover:text-[#F4F6F8]'
                 }`}
               >
-                Wiederholungen
+                {t.repsLong}
               </button>
               <button
                 type="button"
@@ -412,7 +421,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                     : 'text-[#98A2B3] hover:text-[#F4F6F8]'
                 }`}
               >
-                Minuten (mit Timer)
+                {t.minutesWithTimer}
               </button>
             </div>
           </div>
@@ -420,7 +429,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
           {/* Daily Goal with thumb steppers */}
           <div>
             <label htmlFor="habit-goal" className="block text-sm font-medium text-[#D0D5DD]">
-              Tagesziel ({unit === 'minutes' ? 'Minuten' : 'Wiederholungen'})
+              {t.dailyGoalLabel(unit === 'minutes' ? t.minutesLong : t.repsLong)}
             </label>
             <div className="mt-2 flex items-center gap-2.5">
               <button
@@ -463,10 +472,8 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
           <div className="border-t border-white/[0.08] pt-5">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-[#F4F6F8]">In Blöcke aufteilen</p>
-                <p className="mt-0.5 text-xs text-[#98A2B3]">
-                  Optionales Aufteilen in einzelne abhakbare Etappen
-                </p>
+                <p className="text-sm font-medium text-[#F4F6F8]">{t.splitIntoBlocks}</p>
+                <p className="mt-0.5 text-xs text-[#98A2B3]">{t.splitIntoBlocksHint}</p>
               </div>
               <button
                 type="button"
@@ -509,13 +516,13 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
 
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <span className="text-xs text-[#98A2B3]">
-                    Eigene Block-Anzahl (2–{maxBlocks})
+                    {t.customBlockCount(maxBlocks)}
                   </span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setBlockCount((c) => Math.max(2, c - 1))}
-                      aria-label="Weniger Blöcke"
+                      aria-label="-"
                       className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] bg-[#1C2029] text-[#F4F6F8] hover:bg-[#262B37]"
                     >
                       <Minus className="h-4 w-4" />
@@ -526,7 +533,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                     <button
                       type="button"
                       onClick={() => setBlockCount((c) => Math.min(maxBlocks, c + 1))}
-                      aria-label="Mehr Blöcke"
+                      aria-label="+"
                       className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] bg-[#1C2029] text-[#F4F6F8] hover:bg-[#262B37]"
                     >
                       <Plus className="h-4 w-4" />
@@ -537,12 +544,12 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
             )}
 
             <p className="mt-3 text-xs text-[#D0D5DD] tabular-nums">
-              Vorschau:{' '}
+              {t.previewLabel}:{' '}
               {effectiveBlockCount === 1
-                ? `${safeGoal} ${unitShort} als ein Block`
+                ? t.asSingleBlock(safeGoal, unitShort)
                 : allEqual
-                  ? `${effectiveBlockCount} Blöcke à ${previewSizes[0]} ${unitShort}`
-                  : `${effectiveBlockCount} Blöcke (${previewSizes.join(' · ')} ${unitShort})`}
+                  ? t.blocksEqual(effectiveBlockCount, previewSizes[0], unitShort)
+                  : `${t.blocksMixed(effectiveBlockCount, safeGoal, unitShort)} (${previewSizes.join(' · ')})`}
             </p>
           </div>
 
@@ -550,7 +557,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
           <div className="border-t border-white/[0.08] pt-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium text-[#D0D5DD]">
-                Kategorie &amp; Farbe
+                {t.categoryAndColor}
               </span>
               {!showNewCategory && (
                 <button
@@ -559,7 +566,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                   className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-[#C4F82A] transition-colors hover:bg-white/[0.06] whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
-                  <span>Neue Kategorie</span>
+                  <span>{t.newCategory}</span>
                 </button>
               )}
             </div>
@@ -594,12 +601,12 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
               <div className="mt-3 space-y-3 rounded-xl border border-white/[0.12] bg-[#0B0D10] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#F4F6F8]">
-                    Neue Kategorie erstellen
+                    {t.createNewCategory}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowNewCategory(false)}
-                    aria-label="Abbrechen"
+                    aria-label={t.cancel}
                     className="flex h-9 w-9 items-center justify-center rounded-lg text-[#98A2B3] hover:bg-white/[0.06] hover:text-[#F4F6F8]"
                   >
                     <X className="h-4 w-4" />
@@ -620,7 +627,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                     }
                   }}
                   maxLength={32}
-                  placeholder="Kategoriename (z. B. Gesundheit, Fokus)"
+                  placeholder={t.categoryNamePlaceholder}
                   className="min-h-[44px] w-full rounded-xl border border-white/[0.12] bg-[#14171D] px-3.5 text-sm text-[#F4F6F8] placeholder:text-[#667085] focus:border-[#C4F82A] focus:outline-none"
                 />
 
@@ -651,16 +658,16 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                   })}
 
                   <label
-                    title="Eigene Farbe wählen"
+                    title={t.customColor}
                     className="relative flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.16] bg-[#14171D] px-2.5 text-xs font-medium text-[#D0D5DD] hover:border-white/30"
                   >
                     <Pipette className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Eigene</span>
+                    <span>{t.customColor}</span>
                     <input
                       type="color"
                       value={newCatColor}
                       onChange={(e) => setNewCatColor(e.target.value.toUpperCase())}
-                      aria-label="Eigene Farbe wählen"
+                      aria-label={t.customColor}
                       className="sr-only"
                     />
                   </label>
@@ -672,7 +679,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                     onClick={() => setShowNewCategory(false)}
                     className="min-h-[44px] rounded-xl border border-white/[0.12] bg-[#14171D] text-xs font-semibold text-[#D0D5DD]"
                   >
-                    Abbrechen
+                    {t.cancel}
                   </button>
                   <button
                     type="button"
@@ -683,7 +690,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                     }}
                     className="min-h-[44px] rounded-xl text-xs font-semibold transition-transform active:scale-[0.98]"
                   >
-                    Hinzufügen
+                    {t.add}
                   </button>
                 </div>
               </div>
@@ -691,7 +698,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
               /* Inline Rename & Recolor for Currently Selected Category */
               <div className="mt-3">
                 <label htmlFor="category-rename-input" className="block text-xs text-[#98A2B3]">
-                  Ausgewählte Kategorie umbenennen oder Farbe anpassen
+                  {t.renameSelectedCategoryHint}
                 </label>
                 <div className="mt-1.5 flex items-center gap-2">
                   <label
@@ -753,7 +760,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                       className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[#C4F82A] px-3.5 text-xs font-semibold text-[#0B0D10] active:scale-[0.97]"
                     >
                       <Check className="h-4 w-4" aria-hidden="true" />
-                      <span>OK</span>
+                      <span>{t.ok}</span>
                     </button>
                   )}
                 </div>
@@ -771,12 +778,12 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                   className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#FB7185]/30 bg-transparent px-4 text-sm font-medium text-[#FB7185] transition-colors hover:bg-[#FB7185]/10"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Habit löschen</span>
+                  <span>{t.deleteHabit}</span>
                 </button>
               ) : (
                 <div className="space-y-2.5 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/10 p-4">
                   <p className="text-sm text-[#F4F6F8]">
-                    „{editingHabit.name}“ und den dazugehörigen Verlauf wirklich löschen?
+                    {t.deleteHabitConfirm(editingHabit.name)}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -784,7 +791,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                       onClick={() => setConfirmDelete(false)}
                       className="min-h-[44px] rounded-xl border border-white/[0.12] bg-[#14171D] text-sm font-medium text-[#F4F6F8]"
                     >
-                      Abbrechen
+                      {t.cancel}
                     </button>
                     <button
                       type="button"
@@ -794,7 +801,7 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                       }}
                       className="min-h-[44px] rounded-xl bg-[#FB7185] text-sm font-semibold text-[#0B0D10]"
                     >
-                      Endgültig löschen
+                      {t.deleteForever}
                     </button>
                   </div>
                 </div>
@@ -810,14 +817,14 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
             onClick={onClose}
             className="min-h-[48px] rounded-xl border border-white/[0.12] bg-[#1C2029] px-4 text-sm font-semibold text-[#F4F6F8] transition-colors hover:bg-[#262B37] active:scale-[0.98]"
           >
-            Abbrechen
+            {t.cancel}
           </button>
           <button
             type="submit"
             form="habit-form"
             className="min-h-[48px] rounded-xl bg-[#C4F82A] px-4 text-sm font-semibold text-[#0B0D10] transition-transform hover:brightness-105 active:scale-[0.98]"
           >
-            {editingHabit ? 'Speichern' : 'Erstellen'}
+            {editingHabit ? t.save : t.create}
           </button>
         </div>
       </div>

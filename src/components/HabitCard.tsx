@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check, CheckCheck, Pause, Pencil, Play, RotateCcw, Undo2 } from 'lucide-react';
+import type { LanguageCode, TranslationStrings } from '../i18n/translations';
 import type { Habit, HabitCategory, HabitLogs, HabitTimerState } from '../types';
 import {
   formatBlockSummary,
@@ -17,6 +18,8 @@ interface HabitCardProps {
   category: HabitCategory;
   logs: HabitLogs;
   dateKey: string;
+  lang: LanguageCode;
+  t: TranslationStrings;
   timer?: HabitTimerState;
   onToggleBlock: (habitId: string, blockIndex: number) => void;
   onToggleAll: (habitId: string) => void;
@@ -31,6 +34,8 @@ export const HabitCard: React.FC<HabitCardProps> = ({
   category,
   logs,
   dateKey,
+  lang,
+  t,
   timer,
   onToggleBlock,
   onToggleAll,
@@ -43,8 +48,8 @@ export const HabitCard: React.FC<HabitCardProps> = ({
   const accentInk = getContrastInk(accentColor);
   const progress = getHabitDayProgress(habit, logs, dateKey);
   const streak = getHabitStreak(habit, logs);
-  const unitShort = formatUnitShort(habit.unit);
-  const scheduleSummary = formatScheduleSummary(habit);
+  const unitShort = formatUnitShort(habit.unit, t);
+  const scheduleSummary = formatScheduleSummary(habit, t, lang);
 
   // Timer computations for minutes-based habits
   const defaultDurationSec =
@@ -91,7 +96,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                 {category.name}
               </span>
               <span aria-hidden="true">·</span>
-              <span>{formatBlockSummary(habit)}</span>
+              <span>{formatBlockSummary(habit, t)}</span>
               {habit.frequency !== 'daily' && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -100,7 +105,8 @@ export const HabitCard: React.FC<HabitCardProps> = ({
               )}
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">
-                Serie: {streak.current} {streak.current === 1 ? 'Tag' : 'Tage'}
+                {t.streakLabel}: {streak.current}{' '}
+                {streak.current === 1 ? t.daySingular : t.dayPlural}
               </span>
             </p>
           </div>
@@ -108,7 +114,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
           <button
             type="button"
             onClick={() => onEdit(habit)}
-            aria-label={`${habit.name} bearbeiten`}
+            aria-label={`${habit.name} — ${t.editHabitTitle}`}
             className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#98A2B3] transition-colors hover:bg-white/[0.06] hover:text-[#F4F6F8] active:scale-[0.96]"
           >
             <Pencil className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -156,8 +162,8 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                 type="button"
                 onClick={() => onToggleBlock(habit.id, idx)}
                 aria-pressed={done}
-                aria-label={`${habit.name}, Block ${idx + 1} (${size} ${unitShort}): ${
-                  done ? 'erledigt' : 'offen'
+                aria-label={`${habit.name}, ${t.blockLabel(idx + 1)} (${size} ${unitShort}): ${
+                  done ? t.done : t.checkOff
                 }`}
                 style={
                   done
@@ -181,7 +187,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                     done ? 'opacity-80 font-medium' : 'text-[#98A2B3]'
                   }`}
                 >
-                  {blockCount > 1 ? `Block ${idx + 1}` : done ? 'Erledigt' : 'Abhaken'}
+                  {blockCount > 1 ? t.blockLabel(idx + 1) : done ? t.done : t.checkOff}
                 </span>
               </button>
             );
@@ -195,12 +201,12 @@ export const HabitCard: React.FC<HabitCardProps> = ({
               <div className="min-w-0">
                 <p className="text-xs text-[#98A2B3]">
                   {isTimerRunning
-                    ? 'Timer läuft'
+                    ? t.timerRunning
                     : isTimerStarted
-                      ? 'Timer pausiert'
+                      ? t.timerPaused
                       : blockCount > 1
-                        ? `Block-Timer (${Math.round(defaultDurationSec / 60)} Min.)`
-                        : `Ziel-Timer (${Math.round(defaultDurationSec / 60)} Min.)`}
+                        ? t.blockTimerLabel(Math.round(defaultDurationSec / 60))
+                        : t.goalTimerLabel(Math.round(defaultDurationSec / 60))}
                 </p>
                 <p
                   className="mt-0.5 font-mono-tabular text-2xl font-semibold tracking-tight text-[#F4F6F8]"
@@ -219,7 +225,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                     className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97] whitespace-nowrap shrink-0"
                   >
                     <Pause className="h-4 w-4 fill-current" aria-hidden="true" />
-                    <span>Pause</span>
+                    <span>{t.pause}</span>
                   </button>
                 ) : (
                   <button
@@ -232,7 +238,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                       style={{ color: accentColor }}
                       aria-hidden="true"
                     />
-                    <span>{isTimerStarted ? 'Weiter' : 'Start'}</span>
+                    <span>{isTimerStarted ? t.resume : t.start}</span>
                   </button>
                 )}
 
@@ -240,7 +246,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                   type="button"
                   onClick={() => onTimerReset(habit.id)}
                   disabled={!timer}
-                  aria-label={`Timer für ${habit.name} zurücksetzen`}
+                  aria-label={`Reset timer — ${habit.name}`}
                   className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.1] bg-[#1C2029] text-[#D0D5DD] transition-colors hover:bg-[#262B37] hover:text-[#F4F6F8] active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -277,7 +283,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
           {progress.isComplete ? (
             <>
               <Undo2 className="h-4 w-4" aria-hidden="true" />
-              <span>Erledigt — Zurücksetzen</span>
+              <span>{t.completedUndo}</span>
             </>
           ) : (
             <>
@@ -286,7 +292,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                 style={{ color: accentColor }}
                 aria-hidden="true"
               />
-              <span>Tagesziel komplett abhaken</span>
+              <span>{t.completeAllGoal}</span>
             </>
           )}
         </button>

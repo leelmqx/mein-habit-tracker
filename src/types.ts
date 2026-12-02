@@ -1,3 +1,5 @@
+import type { LanguageCode } from './i18n/translations';
+
 export type HabitUnit = 'reps' | 'minutes';
 
 export type HabitFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly';
@@ -37,6 +39,7 @@ export type CategoryLabels = Record<string, string>;
 export interface AppSettings {
   soundEnabled: boolean;
   hapticsEnabled: boolean;
+  language: LanguageCode;
 }
 
 export interface BackupPayload {

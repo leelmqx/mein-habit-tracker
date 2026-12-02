@@ -1,3 +1,4 @@
+import type { LanguageCode, TranslationStrings } from '../i18n/translations';
 import type { Habit, HabitCategory, HabitFrequency, HabitLogs, HabitUnit } from '../types';
 
 export interface ColorPreset {
@@ -32,12 +33,16 @@ export const WEEKDAY_ORDER: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
 
 export const ALL_WEEKDAYS: number[] = [1, 2, 3, 4, 5, 6, 0];
 
-export const FREQUENCY_OPTIONS: { id: HabitFrequency; label: string }[] = [
-  { id: 'daily', label: 'Täglich' },
-  { id: 'weekly', label: 'Wöchentlich' },
-  { id: 'biweekly', label: '14-tägig' },
-  { id: 'monthly', label: 'Monatlich' },
-];
+export function getFrequencyOptions(
+  t: TranslationStrings
+): { id: HabitFrequency; label: string }[] {
+  return [
+    { id: 'daily', label: t.freqDaily },
+    { id: 'weekly', label: t.freqWeekly },
+    { id: 'biweekly', label: t.freqBiweekly },
+    { id: 'monthly', label: t.freqMonthly },
+  ];
+}
 
 export function isValidHexColor(value: string): boolean {
   return /^#[0-9A-Fa-f]{6}$/.test(value);
@@ -175,47 +180,86 @@ const MONTH_LONG_DE = [
   'Dezember',
 ];
 
-export function getWeekdayShortByIndex(dayIdx: number): string {
-  return WEEKDAY_SHORT_DE[((dayIdx % 7) + 7) % 7];
+// Reference Sunday (2024-01-07 is a Sunday: getDay() === 0)
+const REF_SUNDAY_YEAR = 2024;
+const REF_SUNDAY_MONTH = 0;
+const REF_SUNDAY_DAY = 7;
+
+export function getWeekdayShortByIndex(dayIdx: number, lang: LanguageCode = 'de'): string {
+  const normalized = ((dayIdx % 7) + 7) % 7;
+  try {
+    const refDate = new Date(REF_SUNDAY_YEAR, REF_SUNDAY_MONTH, REF_SUNDAY_DAY + normalized);
+    const formatted = new Intl.DateTimeFormat(lang, { weekday: 'short' })
+      .format(refDate)
+      .replace(/\.$/, '');
+    return formatted || WEEKDAY_SHORT_DE[normalized];
+  } catch {
+    return WEEKDAY_SHORT_DE[normalized];
+  }
 }
 
-export function getWeekdayShort(dateKey: string): string {
-  return WEEKDAY_SHORT_DE[parseDateKey(dateKey).getDay()];
+export function getWeekdayShort(dateKey: string, lang: LanguageCode = 'de'): string {
+  return getWeekdayShortByIndex(parseDateKey(dateKey).getDay(), lang);
 }
 
 export function getDayNumber(dateKey: string): number {
   return parseDateKey(dateKey).getDate();
 }
 
-export function formatMonthYear(year: number, monthIndex: number): string {
-  return `${MONTH_LONG_DE[monthIndex]} ${year}`;
+export function formatMonthYear(
+  year: number,
+  monthIndex: number,
+  lang: LanguageCode = 'de'
+): string {
+  try {
+    const raw = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(
+      new Date(year, monthIndex, 1)
+    );
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  } catch {
+    return `${MONTH_LONG_DE[monthIndex]} ${year}`;
+  }
 }
 
-export function formatShortDate(dateKey: string): string {
+export function formatShortDate(dateKey: string, lang: LanguageCode = 'de'): string {
   const d = parseDateKey(dateKey);
-  return `${d.getDate()}. ${MONTH_SHORT_DE[d.getMonth()]}`;
+  try {
+    return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(d);
+  } catch {
+    return `${d.getDate()}. ${MONTH_SHORT_DE[d.getMonth()]}`;
+  }
 }
 
-export function formatReadableDate(dateKey: string): string {
+export function formatReadableDate(
+  dateKey: string,
+  t: TranslationStrings,
+  lang: LanguageCode = 'de'
+): string {
   const todayKey = getTodayKey();
-  const d = parseDateKey(dateKey);
+  const shortDate = formatShortDate(dateKey, lang);
   if (dateKey === todayKey) {
-    return `Heute, ${d.getDate()}. ${MONTH_SHORT_DE[d.getMonth()]}`;
+    return `${t.today}, ${shortDate}`;
   }
   if (dateKey === shiftDateKey(todayKey, -1)) {
-    return `Gestern, ${d.getDate()}. ${MONTH_SHORT_DE[d.getMonth()]}`;
+    return `${t.yesterday}, ${shortDate}`;
   }
   if (dateKey === shiftDateKey(todayKey, 1)) {
-    return `Morgen, ${d.getDate()}. ${MONTH_SHORT_DE[d.getMonth()]}`;
+    return `${t.tomorrow}, ${shortDate}`;
   }
-  return `${WEEKDAY_SHORT_DE[d.getDay()]}, ${d.getDate()}. ${MONTH_SHORT_DE[d.getMonth()]}`;
+  return `${getWeekdayShort(dateKey, lang)}, ${shortDate}`;
 }
 
-export function formatUnitShort(unit: HabitUnit): string {
+export function formatUnitShort(unit: HabitUnit, t?: TranslationStrings): string {
+  if (t) {
+    return unit === 'minutes' ? t.minutesShort : t.repsShort;
+  }
   return unit === 'minutes' ? 'Min.' : 'Wdh.';
 }
 
-export function formatUnitLong(unit: HabitUnit): string {
+export function formatUnitLong(unit: HabitUnit, t?: TranslationStrings): string {
+  if (t) {
+    return unit === 'minutes' ? t.minutesLong : t.repsLong;
+  }
   return unit === 'minutes' ? 'Minuten' : 'Wiederholungen';
 }
 
@@ -277,7 +321,11 @@ export function isHabitScheduledOnDate(habit: Habit, dateKey: string): boolean {
   return true;
 }
 
-export function formatScheduleSummary(habit: Pick<Habit, 'frequency' | 'weekdays' | 'createdAt'>): string {
+export function formatScheduleSummary(
+  habit: Pick<Habit, 'frequency' | 'weekdays' | 'createdAt'>,
+  t: TranslationStrings,
+  lang: LanguageCode = 'de'
+): string {
   const frequency: HabitFrequency = habit.frequency ?? 'daily';
   const weekdays =
     Array.isArray(habit.weekdays) && habit.weekdays.length > 0
@@ -285,29 +333,29 @@ export function formatScheduleSummary(habit: Pick<Habit, 'frequency' | 'weekdays
       : ALL_WEEKDAYS;
 
   if (frequency === 'daily') {
-    return 'Täglich';
+    return t.freqDaily;
   }
 
   const orderedDays = WEEKDAY_ORDER.filter((d) => weekdays.includes(d));
-  const dayLabels = orderedDays.map((d) => getWeekdayShortByIndex(d)).join(', ');
+  const dayLabels = orderedDays.map((d) => getWeekdayShortByIndex(d, lang)).join(', ');
 
   if (frequency === 'weekly') {
-    if (orderedDays.length === 7) return 'Täglich';
+    if (orderedDays.length === 7) return t.freqDaily;
     if (
       orderedDays.length === 5 &&
       [1, 2, 3, 4, 5].every((d) => orderedDays.includes(d))
     ) {
-      return 'Werktags (Mo–Fr)';
+      return t.weekdaysMonFri;
     }
-    return `Wöchentlich · ${dayLabels}`;
+    return `${t.freqWeekly} · ${dayLabels}`;
   }
 
   if (frequency === 'biweekly') {
-    return `14-tägig · ${dayLabels}`;
+    return `${t.freqBiweekly} · ${dayLabels}`;
   }
 
   const dayNum = parseDateKey(habit.createdAt || getTodayKey()).getDate();
-  return `Monatlich am ${dayNum}.`;
+  return t.monthlyOnDay(dayNum);
 }
 
 /**
@@ -526,15 +574,15 @@ export function getOverallStreak(
   return { current, best };
 }
 
-export function formatBlockSummary(habit: Habit): string {
-  const unit = formatUnitShort(habit.unit);
+export function formatBlockSummary(habit: Habit, t: TranslationStrings): string {
+  const unit = formatUnitShort(habit.unit, t);
   if (habit.blockCount <= 1) {
-    return `${habit.dailyGoal} ${unit} am Stück`;
+    return t.inOneBlock(habit.dailyGoal, unit);
   }
   const sizes = getBlockSizes(habit.dailyGoal, habit.blockCount);
   const allEqual = sizes.every((s) => s === sizes[0]);
   if (allEqual) {
-    return `${habit.blockCount} Blöcke à ${sizes[0]} ${unit}`;
+    return t.blocksEqual(habit.blockCount, sizes[0], unit);
   }
-  return `${habit.blockCount} Blöcke (${habit.dailyGoal} ${unit})`;
+  return t.blocksMixed(habit.blockCount, habit.dailyGoal, unit);
 }

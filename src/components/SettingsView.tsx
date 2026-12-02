@@ -1,8 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   Download,
+  Globe,
   Pipette,
   Plus,
   RotateCcw,
@@ -10,6 +12,11 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
+import {
+  getSortedLanguageOptions,
+  type LanguageCode,
+  type TranslationStrings,
+} from '../i18n/translations';
 import type {
   AppSettings,
   BackupPayload,
@@ -36,6 +43,7 @@ interface SettingsViewProps {
   logs: HabitLogs;
   settings: AppSettings;
   categories: HabitCategory[];
+  t: TranslationStrings;
   onUpdateSettings: (next: AppSettings) => void;
   onAddCategory: (name: string, color: string) => HabitCategory;
   onUpdateCategory: (categoryId: string, patch: { name?: string; color?: string }) => void;
@@ -51,6 +59,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   logs,
   settings,
   categories,
+  t,
   onUpdateSettings,
   onAddCategory,
   onUpdateCategory,
@@ -74,6 +83,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   );
   const [categoryError, setCategoryError] = useState<string | null>(null);
 
+  const sortedLanguages = useMemo(
+    () => getSortedLanguageOptions(settings.language),
+    [settings.language]
+  );
+
   const loggedDaysCount = Object.keys(logs).filter((dk) => {
     const day = logs[dk];
     return day && Object.values(day).some((arr) => arr.some(Boolean));
@@ -84,7 +98,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     downloadBackupJson(payload);
     setBackupFeedback({
       type: 'success',
-      message: `Backup mit ${habits.length} Habits und ${categories.length} Kategorien exportiert.`,
+      message: t.backupExportedMsg(habits.length, categories.length),
     });
   };
 
@@ -92,7 +106,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     e.preventDefault();
     const trimmed = newCategoryName.trim();
     if (!trimmed) {
-      setCategoryError('Bitte gib einen Namen für die neue Kategorie ein.');
+      setCategoryError(t.errCategoryNameRequired);
       return;
     }
     const created = onAddCategory(trimmed, newCategoryColor);
@@ -117,12 +131,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       onImportBackup(result.data);
       setBackupFeedback({
         type: 'success',
-        message: `Backup geladen: ${result.data.habits.length} Habits wiederhergestellt.`,
+        message: t.backupImportedMsg(result.data.habits.length),
       });
     } catch {
       setBackupFeedback({
         type: 'error',
-        message: 'Die ausgewählte Datei konnte nicht gelesen werden.',
+        message: t.backupReadError,
       });
     }
   };
@@ -146,22 +160,64 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <section className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#F4F6F8] [text-wrap:balance]">
-          Einstellungen &amp; Datensicherung
+          {t.settingsTitle}
         </h1>
-        <p className="mt-1 text-sm text-[#98A2B3]">
-          Alle Daten bleiben lokal in deinem Browser gespeichert — ohne Konto und ohne Cloud.
-        </p>
+        <p className="mt-1 text-sm text-[#98A2B3]">{t.settingsSubtitle}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Alphabetically Sorted 20-Language Selector Card */}
+        <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6 lg:col-span-2">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C4F82A]/12 text-[#C4F82A]">
+                <Globe className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-base font-semibold text-[#F4F6F8]">{t.languageTitle}</h2>
+                <p className="mt-0.5 text-sm text-[#98A2B3]">{t.languageDesc}</p>
+              </div>
+            </div>
+
+            <div className="relative w-full sm:w-80 shrink-0">
+              <label htmlFor="language-select" className="sr-only">
+                {t.languageSelectLabel}
+              </label>
+              <select
+                id="language-select"
+                value={settings.language}
+                onChange={(e) => {
+                  const nextLang = e.target.value as LanguageCode;
+                  triggerHaptic(10, settings.hapticsEnabled);
+                  onUpdateSettings({ ...settings, language: nextLang });
+                }}
+                aria-label={t.languageSelectLabel}
+                className="min-h-[48px] w-full appearance-none rounded-xl border border-white/[0.14] bg-[#0B0D10] py-2.5 ps-4 pe-11 text-sm font-medium text-[#F4F6F8] transition-colors hover:border-white/[0.24] focus:border-[#C4F82A] focus:outline-none"
+              >
+                {sortedLanguages.map((lang) => (
+                  <option
+                    key={lang.code}
+                    value={lang.code}
+                    className="bg-[#14171D] text-[#F4F6F8]"
+                  >
+                    {lang.displayLabel}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#98A2B3]"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
+        </div>
+
         {/* Categories & Colors Management Card */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-[#F4F6F8]">Kategorien &amp; Farben</h2>
-              <p className="mt-1 text-sm text-[#98A2B3]">
-                Farben und Überschriften anpassen oder neue Kategorien mit eigener Farbe anlegen.
-              </p>
+              <h2 className="text-base font-semibold text-[#F4F6F8]">{t.categoriesTitle}</h2>
+              <p className="mt-1 text-sm text-[#98A2B3]">{t.categoriesDesc}</p>
             </div>
             {!isDefaultCategories && (
               <button
@@ -169,7 +225,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={onResetCategories}
                 className="min-h-[44px] shrink-0 rounded-xl px-2.5 text-xs font-medium text-[#98A2B3] transition-colors hover:bg-white/[0.06] hover:text-[#F4F6F8] whitespace-nowrap"
               >
-                Standard
+                {t.defaultLabel}
               </button>
             )}
           </div>
@@ -179,7 +235,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {categories.map((cat) => (
               <div key={cat.id} className="flex items-center gap-2.5">
                 <label
-                  title={`Farbe für „${cat.name}“ ändern`}
+                  title={cat.name}
                   className="relative flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/[0.12] bg-[#0B0D10] transition-colors hover:border-white/30"
                 >
                   <span
@@ -193,7 +249,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     onChange={(e) =>
                       onUpdateCategory(cat.id, { color: e.target.value.toUpperCase() })
                     }
-                    aria-label={`Farbe für Kategorie ${cat.name} ändern`}
+                    aria-label={cat.name}
                     className="sr-only"
                   />
                 </label>
@@ -210,7 +266,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }
                   }}
                   maxLength={32}
-                  aria-label={`Name für Kategorie ${cat.name}`}
+                  aria-label={cat.name}
                   className="min-h-[48px] w-full rounded-xl border border-white/[0.12] bg-[#0B0D10] px-3.5 text-sm font-medium text-[#F4F6F8] placeholder:text-[#667085] focus:border-[#C4F82A] focus:outline-none"
                 />
 
@@ -218,7 +274,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteCategory(cat.id)}
-                    aria-label={`Kategorie „${cat.name}“ entfernen`}
+                    aria-label={cat.name}
                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0B0D10] text-[#98A2B3] transition-colors hover:border-[#FB7185]/40 hover:text-[#FB7185] active:scale-[0.96]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -233,7 +289,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onSubmit={handleCreateCategory}
             className="mt-5 space-y-3 border-t border-white/[0.08] pt-5"
           >
-            <p className="text-sm font-medium text-[#F4F6F8]">Neue Kategorie hinzufügen</p>
+            <p className="text-sm font-medium text-[#F4F6F8]">{t.addNewCategoryTitle}</p>
 
             {categoryError && (
               <p role="alert" className="text-xs text-[#FDA4AF]">
@@ -249,7 +305,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 if (categoryError) setCategoryError(null);
               }}
               maxLength={32}
-              placeholder="z. B. Gesundheit, Fokus, Abendroutine"
+              placeholder={t.categoryNamePlaceholder}
               className="min-h-[48px] w-full rounded-xl border border-white/[0.12] bg-[#0B0D10] px-3.5 text-sm text-[#F4F6F8] placeholder:text-[#667085] focus:border-[#C4F82A] focus:outline-none"
             />
 
@@ -261,7 +317,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     key={preset.hex}
                     type="button"
                     onClick={() => setNewCategoryColor(preset.hex)}
-                    aria-label={`Farbe ${preset.label}`}
+                    aria-label={preset.label}
                     aria-pressed={active}
                     style={{ backgroundColor: preset.hex }}
                     className={`flex h-9 w-9 items-center justify-center rounded-lg transition-transform active:scale-95 ${
@@ -280,16 +336,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })}
 
               <label
-                title="Eigene Farbe auswählen"
+                title={t.customColor}
                 className="relative flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.16] bg-[#0B0D10] px-2.5 text-xs font-medium text-[#D0D5DD] hover:border-white/30"
               >
                 <Pipette className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Eigene</span>
+                <span>{t.customColor}</span>
                 <input
                   type="color"
                   value={newCategoryColor}
                   onChange={(e) => setNewCategoryColor(e.target.value.toUpperCase())}
-                  aria-label="Eigene Farbe wählen"
+                  aria-label={t.customColor}
                   className="sr-only"
                 />
               </label>
@@ -304,23 +360,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-transform hover:brightness-105 active:scale-[0.98]"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
-              <span>Kategorie hinzufügen</span>
+              <span>{t.addCategoryBtn}</span>
             </button>
           </form>
         </div>
 
         {/* Backup Card */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-[#F4F6F8]">JSON-Backup</h2>
-          <p className="mt-1 text-sm text-[#98A2B3]">
-            Sichere deine Habits, Kategorien und den gesamten Verlauf als JSON-Datei oder spiele
-            ein Backup auf einem neuen Gerät wieder ein.
-          </p>
+          <h2 className="text-base font-semibold text-[#F4F6F8]">{t.backupTitle}</h2>
+          <p className="mt-1 text-sm text-[#98A2B3]">{t.backupDesc}</p>
 
           <p className="mt-3 text-xs text-[#D0D5DD] tabular-nums">
-            Aktueller Stand: {habits.length} {habits.length === 1 ? 'Habit' : 'Habits'} ·{' '}
-            {categories.length} {categories.length === 1 ? 'Kategorie' : 'Kategorien'} ·{' '}
-            {loggedDaysCount} aktive {loggedDaysCount === 1 ? 'Tag' : 'Tage'}
+            {t.backupSummary(habits.length, categories.length, loggedDaysCount)}
           </p>
 
           <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -330,7 +381,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#C4F82A] px-4 text-sm font-semibold text-[#0B0D10] transition-transform hover:brightness-105 active:scale-[0.98] whitespace-nowrap"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Exportieren</span>
+              <span>{t.exportBtn}</span>
             </button>
 
             <button
@@ -339,7 +390,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-[#1C2029] px-4 text-sm font-semibold text-[#F4F6F8] transition-colors hover:bg-[#262B37] active:scale-[0.98] whitespace-nowrap"
             >
               <Upload className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
-              <span>Importieren</span>
+              <span>{t.importBtn}</span>
             </button>
 
             <input
@@ -348,7 +399,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               accept="application/json,.json"
               onChange={(e) => void handleFileSelected(e)}
               className="sr-only"
-              aria-label="Backup JSON-Datei importieren"
+              aria-label={t.importBtn}
             />
           </div>
 
@@ -373,26 +424,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* PWA Installation Card */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-[#F4F6F8]">App installieren (PWA)</h2>
-          <p className="mt-1 text-sm text-[#98A2B3]">
-            Installiere Takt direkt auf deinem Android-Startbildschirm für Vollbild-Ansicht und
-            Offline-Nutzung.
-          </p>
+          <h2 className="text-base font-semibold text-[#F4F6F8]">{t.pwaTitle}</h2>
+          <p className="mt-1 text-sm text-[#98A2B3]">{t.pwaDesc}</p>
           <div className="mt-5">
-            <PWAInstallButton variant="panel" />
+            <PWAInstallButton variant="panel" t={t} />
           </div>
         </div>
 
         {/* Timer Audio & Haptics Card */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-[#F4F6F8]">Timer-Signal &amp; Haptik</h2>
+          <h2 className="text-base font-semibold text-[#F4F6F8]">{t.audioHapticsTitle}</h2>
           <div className="mt-4 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-[#F4F6F8]">Signalton bei Ablauf</p>
-                <p className="text-xs text-[#98A2B3]">
-                  Spielt einen kurzen Klang ab, wenn ein Block-Timer endet.
-                </p>
+                <p className="text-sm font-medium text-[#F4F6F8]">{t.soundOnFinish}</p>
+                <p className="text-xs text-[#98A2B3]">{t.soundOnFinishDesc}</p>
               </div>
               <button
                 type="button"
@@ -417,10 +463,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <div className="flex items-center justify-between gap-4 border-t border-white/[0.07] pt-4">
               <div>
-                <p className="text-sm font-medium text-[#F4F6F8]">Vibration</p>
-                <p className="text-xs text-[#98A2B3]">
-                  Kurzes haptisches Feedback beim Abhaken auf Android.
-                </p>
+                <p className="text-sm font-medium text-[#F4F6F8]">{t.vibrationLabel}</p>
+                <p className="text-xs text-[#98A2B3]">{t.vibrationDesc}</p>
               </div>
               <button
                 type="button"
@@ -450,7 +494,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#1C2029] px-4 text-sm font-medium text-[#F4F6F8] transition-colors hover:bg-[#262B37] active:scale-[0.98]"
               >
                 <Volume2 className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
-                <span>Signalton testen</span>
+                <span>{t.testSoundBtn}</span>
               </button>
             </div>
           </div>
@@ -458,10 +502,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* Reset / Danger Zone Card */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6 lg:col-span-2">
-          <h2 className="text-base font-semibold text-[#F4F6F8]">Daten verwalten</h2>
-          <p className="mt-1 text-sm text-[#98A2B3]">
-            Stelle die Beispiel-Habits wieder her oder lösche alle lokal gespeicherten Daten.
-          </p>
+          <h2 className="text-base font-semibold text-[#F4F6F8]">{t.manageDataTitle}</h2>
+          <p className="mt-1 text-sm text-[#98A2B3]">{t.manageDataDesc}</p>
 
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {habits.length === 0 && (
@@ -471,7 +513,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#1C2029] px-4 text-sm font-medium text-[#F4F6F8] transition-colors hover:bg-[#262B37]"
               >
                 <RotateCcw className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
-                <span>Beispiel-Habits laden</span>
+                <span>{t.loadStarterHabits}</span>
               </button>
             )}
 
@@ -482,20 +524,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#FB7185]/35 bg-transparent px-4 text-sm font-medium text-[#FB7185] transition-colors hover:bg-[#FB7185]/10"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
-                <span>Alle lokalen Daten löschen</span>
+                <span>{t.deleteAllData}</span>
               </button>
             ) : (
               <div className="space-y-3 rounded-xl border border-[#FB7185]/40 bg-[#FB7185]/10 p-4 sm:col-span-2">
-                <p className="text-sm text-[#F4F6F8]">
-                  Wirklich alle Habits und den gesamten Verlauf unwiderruflich entfernen?
-                </p>
+                <p className="text-sm text-[#F4F6F8]">{t.deleteAllConfirm}</p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setConfirmWipe(false)}
                     className="min-h-[44px] rounded-xl border border-white/[0.12] bg-[#14171D] text-sm font-medium text-[#F4F6F8]"
                   >
-                    Abbrechen
+                    {t.cancel}
                   </button>
                   <button
                     type="button"
@@ -504,12 +544,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       setConfirmWipe(false);
                       setBackupFeedback({
                         type: 'success',
-                        message: 'Alle lokalen Daten wurden gelöscht.',
+                        message: t.allDataDeletedMsg,
                       });
                     }}
                     className="min-h-[44px] rounded-xl bg-[#FB7185] text-sm font-semibold text-[#0B0D10]"
                   >
-                    Alles löschen
+                    {t.deleteAllAction}
                   </button>
                 </div>
               </div>

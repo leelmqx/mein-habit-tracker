@@ -8,6 +8,10 @@ import type {
   HabitUnit,
 } from '../types';
 import {
+  VALID_LANGUAGE_CODES,
+  type LanguageCode,
+} from '../i18n/translations';
+import {
   ALL_WEEKDAYS,
   DEFAULT_CATEGORIES,
   getTodayKey,
@@ -26,7 +30,15 @@ const STORAGE_KEYS = {
 export const DEFAULT_SETTINGS: AppSettings = {
   soundEnabled: true,
   hapticsEnabled: true,
+  language: 'de',
 };
+
+function sanitizeLanguage(value: unknown): LanguageCode {
+  if (typeof value === 'string' && VALID_LANGUAGE_CODES.has(value as LanguageCode)) {
+    return value as LanguageCode;
+  }
+  return 'de';
+}
 
 const VALID_UNITS = new Set<HabitUnit>(['reps', 'minutes']);
 const VALID_FREQUENCIES = new Set<HabitFrequency>([
@@ -240,6 +252,7 @@ export function loadInitialState(): LoadedState {
       settings: {
         soundEnabled: parsedSettings.soundEnabled ?? true,
         hapticsEnabled: parsedSettings.hapticsEnabled ?? true,
+        language: sanitizeLanguage(parsedSettings.language),
       },
       categories,
     };
@@ -374,6 +387,7 @@ export function parseAndValidateBackup(
     soundEnabled: typeof rawSettings.soundEnabled === 'boolean' ? rawSettings.soundEnabled : true,
     hapticsEnabled:
       typeof rawSettings.hapticsEnabled === 'boolean' ? rawSettings.hapticsEnabled : true,
+    language: sanitizeLanguage(rawSettings.language),
   };
 
   return {
