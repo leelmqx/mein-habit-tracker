@@ -1,6 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Bell,
+  BellOff,
+  BellRing,
   Check,
   ChevronDown,
   Cloud,
@@ -14,6 +17,7 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
+import type { NotificationStatus } from '../hooks/useHabitReminders';
 import {
   getSortedLanguageOptions,
   type LanguageCode,
@@ -48,6 +52,7 @@ interface SettingsViewProps {
   categories: HabitCategory[];
   activeProfile: UserProfile;
   userEmail: string | null;
+  notificationStatus: NotificationStatus;
   t: TranslationStrings;
   onUpdateSettings: (next: AppSettings) => void;
   onAddCategory: (name: string, color: string) => HabitCategory;
@@ -58,6 +63,8 @@ interface SettingsViewProps {
   onResetAllData: () => void;
   onRestoreStarterHabits: () => void;
   onOpenProfileSwitcher: () => void;
+  onRequestNotificationPermission: () => Promise<NotificationStatus>;
+  onTestAlarm: () => void;
   onSignOut: () => void;
 }
 
@@ -68,6 +75,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   categories,
   activeProfile,
   userEmail,
+  notificationStatus,
   t,
   onUpdateSettings,
   onAddCategory,
@@ -78,6 +86,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onResetAllData,
   onRestoreStarterHabits,
   onOpenProfileSwitcher,
+  onRequestNotificationPermission,
+  onTestAlarm,
   onSignOut,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -562,6 +572,81 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 <Volume2 className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
                 <span>{t.testSoundBtn}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Browser Notifications & Habit Alarms Card */}
+        <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6 lg:col-span-2">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <span
+                className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  notificationStatus === 'granted'
+                    ? 'bg-[#C4F82A]/12 text-[#C4F82A]'
+                    : notificationStatus === 'denied'
+                      ? 'bg-[#FB7185]/12 text-[#FB7185]'
+                      : 'bg-white/[0.07] text-[#D0D5DD]'
+                }`}
+              >
+                {notificationStatus === 'granted' ? (
+                  <BellRing className="h-5 w-5" aria-hidden="true" />
+                ) : notificationStatus === 'denied' || notificationStatus === 'unsupported' ? (
+                  <BellOff className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <Bell className="h-5 w-5" aria-hidden="true" />
+                )}
+              </span>
+
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-[#F4F6F8]">{t.notifCardTitle}</h2>
+                <p className="mt-0.5 text-sm text-[#98A2B3]">{t.notifCardDesc}</p>
+                <p className="mt-2 text-xs text-[#D0D5DD]">
+                  <span className="text-[#98A2B3]">{t.notifStatusLabel}:</span>{' '}
+                  <span
+                    className={`font-semibold ${
+                      notificationStatus === 'granted'
+                        ? 'text-[#C4F82A]'
+                        : notificationStatus === 'denied'
+                          ? 'text-[#FB7185]'
+                          : 'text-[#F4F6F8]'
+                    }`}
+                  >
+                    {notificationStatus === 'granted'
+                      ? t.notifStatusGranted
+                      : notificationStatus === 'denied'
+                        ? t.notifStatusDenied
+                        : notificationStatus === 'unsupported'
+                          ? t.notifStatusUnsupported
+                          : t.notifStatusDefault}
+                  </span>
+                </p>
+                {notificationStatus === 'denied' && (
+                  <p className="mt-1.5 text-xs text-[#FDA4AF]">{t.notifDeniedHint}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {notificationStatus === 'default' && (
+                <button
+                  type="button"
+                  onClick={() => void onRequestNotificationPermission()}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#C4F82A] px-4 text-sm font-semibold text-[#0B0D10] transition-transform hover:brightness-105 active:scale-[0.98] whitespace-nowrap"
+                >
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                  <span>{t.notifRequestBtn}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onTestAlarm}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-[#1C2029] px-4 text-sm font-semibold text-[#F4F6F8] transition-colors hover:bg-[#262B37] active:scale-[0.98] whitespace-nowrap"
+              >
+                <BellRing className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
+                <span>{t.notifTestAlarmBtn}</span>
               </button>
             </div>
           </div>

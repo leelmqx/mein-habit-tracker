@@ -6,6 +6,7 @@ import type {
   HabitFrequency,
   HabitLogs,
   HabitUnit,
+  NoteColorId,
 } from '../types';
 import {
   VALID_LANGUAGE_CODES,
@@ -15,7 +16,9 @@ import {
   ALL_WEEKDAYS,
   DEFAULT_CATEGORIES,
   getTodayKey,
+  isValidReminderTime,
   normalizeHexColor,
+  VALID_NOTE_COLORS,
 } from './habits';
 
 const STORAGE_KEYS = {
@@ -136,7 +139,17 @@ function sanitizeHabitItem(
 
   if (!name || dailyGoal === null) return null;
 
-  return {
+  const note =
+    typeof h.note === 'string' && h.note.trim() ? h.note.trim().slice(0, 500) : undefined;
+  const noteColor =
+    typeof h.noteColor === 'string' && VALID_NOTE_COLORS.has(h.noteColor as NoteColorId)
+      ? (h.noteColor as NoteColorId)
+      : undefined;
+  const reminderTime = isValidReminderTime(h.reminderTime) ? h.reminderTime : undefined;
+  const reminderEnabled =
+    typeof h.reminderEnabled === 'boolean' && reminderTime ? h.reminderEnabled : undefined;
+
+  const result: Habit = {
     id,
     name,
     unit,
@@ -147,6 +160,17 @@ function sanitizeHabitItem(
     weekdays,
     createdAt,
   };
+
+  if (note !== undefined) {
+    result.note = note;
+    if (noteColor) result.noteColor = noteColor;
+  }
+  if (reminderTime !== undefined) {
+    result.reminderTime = reminderTime;
+    result.reminderEnabled = Boolean(reminderEnabled);
+  }
+
+  return result;
 }
 
 export function createStarterHabits(): Habit[] {

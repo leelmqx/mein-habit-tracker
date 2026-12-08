@@ -1,5 +1,12 @@
 import type { LanguageCode, TranslationStrings } from '../i18n/translations';
-import type { Habit, HabitCategory, HabitFrequency, HabitLogs, HabitUnit } from '../types';
+import type {
+  Habit,
+  HabitCategory,
+  HabitFrequency,
+  HabitLogs,
+  HabitUnit,
+  NoteColorId,
+} from '../types';
 
 export interface ColorPreset {
   hex: string;
@@ -27,6 +34,78 @@ export const DEFAULT_CATEGORIES: HabitCategory[] = [
   { id: 'amber', name: 'Bernstein', color: '#FBBF24' },
   { id: 'rose', name: 'Koralle', color: '#FB7185' },
 ];
+
+export interface NoteColorStyle {
+  id: NoteColorId;
+  hex: string;
+  bg: string;
+  border: string;
+  text: string;
+  icon: string;
+}
+
+export const NOTE_COLOR_OPTIONS: NoteColorStyle[] = [
+  {
+    id: 'yellow',
+    hex: '#FACC15',
+    bg: 'rgba(250, 204, 21, 0.12)',
+    border: 'rgba(250, 204, 21, 0.34)',
+    text: '#FEF08A',
+    icon: '#FACC15',
+  },
+  {
+    id: 'blue',
+    hex: '#38BDF8',
+    bg: 'rgba(56, 189, 248, 0.12)',
+    border: 'rgba(56, 189, 248, 0.34)',
+    text: '#BAE6FD',
+    icon: '#38BDF8',
+  },
+  {
+    id: 'green',
+    hex: '#4ADE80',
+    bg: 'rgba(74, 222, 128, 0.12)',
+    border: 'rgba(74, 222, 128, 0.34)',
+    text: '#BBF7D0',
+    icon: '#4ADE80',
+  },
+  {
+    id: 'orange',
+    hex: '#FB923C',
+    bg: 'rgba(251, 146, 60, 0.12)',
+    border: 'rgba(251, 146, 60, 0.34)',
+    text: '#FED7AA',
+    icon: '#FB923C',
+  },
+  {
+    id: 'purple',
+    hex: '#C084FC',
+    bg: 'rgba(192, 132, 252, 0.12)',
+    border: 'rgba(192, 132, 252, 0.34)',
+    text: '#E9D5FF',
+    icon: '#C084FC',
+  },
+  {
+    id: 'gray',
+    hex: '#94A3B8',
+    bg: 'rgba(148, 163, 184, 0.12)',
+    border: 'rgba(148, 163, 184, 0.32)',
+    text: '#E2E8F0',
+    icon: '#94A3B8',
+  },
+];
+
+export const VALID_NOTE_COLORS = new Set<NoteColorId>(NOTE_COLOR_OPTIONS.map((o) => o.id));
+
+export function getNoteColorStyle(colorId?: NoteColorId): NoteColorStyle {
+  return (
+    NOTE_COLOR_OPTIONS.find((o) => o.id === colorId) ?? NOTE_COLOR_OPTIONS[0]
+  );
+}
+
+export function isValidReminderTime(value: unknown): value is string {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
 
 /** Monday-first display order for weekday toggles (JS getDay values) */
 export const WEEKDAY_ORDER: readonly number[] = [1, 2, 3, 4, 5, 6, 0];

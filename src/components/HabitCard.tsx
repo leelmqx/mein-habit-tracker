@@ -1,5 +1,16 @@
-import React from 'react';
-import { Check, CheckCheck, Pause, Pencil, Play, RotateCcw, Undo2 } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Bell,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  Pause,
+  Pencil,
+  Play,
+  RotateCcw,
+  StickyNote,
+  Undo2,
+} from 'lucide-react';
 import type { LanguageCode, TranslationStrings } from '../i18n/translations';
 import type { Habit, HabitCategory, HabitLogs, HabitTimerState } from '../types';
 import {
@@ -11,6 +22,7 @@ import {
   getHabitDayProgress,
   getHabitStreak,
   getNextBlockDurationSec,
+  getNoteColorStyle,
 } from '../utils/habits';
 
 interface HabitCardProps {
@@ -23,7 +35,7 @@ interface HabitCardProps {
   timer?: HabitTimerState;
   onToggleBlock: (habitId: string, blockIndex: number) => void;
   onToggleAll: (habitId: string) => void;
-  onEdit: (habit: Habit) => void;
+  onEdit: (habit: Habit, focusSection?: 'note' | 'reminder') => void;
   onTimerStart: (habitId: string, defaultDurationSec: number) => void;
   onTimerPause: (habitId: string) => void;
   onTimerReset: (habitId: string) => void;
@@ -44,12 +56,17 @@ export const HabitCard: React.FC<HabitCardProps> = ({
   onTimerPause,
   onTimerReset,
 }) => {
+  const [noteExpanded, setNoteExpanded] = useState(false);
+
   const accentColor = category.color;
   const accentInk = getContrastInk(accentColor);
   const progress = getHabitDayProgress(habit, logs, dateKey);
   const streak = getHabitStreak(habit, logs);
   const unitShort = formatUnitShort(habit.unit, t);
   const scheduleSummary = formatScheduleSummary(habit, t, lang);
+  const trimmedNote = habit.note?.trim() ?? '';
+  const noteStyle = trimmedNote ? getNoteColorStyle(habit.noteColor) : null;
+  const hasActiveReminder = Boolean(habit.reminderEnabled && habit.reminderTime);
 
   // Timer computations for minutes-based habits
   const defaultDurationSec =
@@ -88,14 +105,28 @@ export const HabitCard: React.FC<HabitCardProps> = ({
         {/* Header Row */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-lg font-semibold tracking-tight text-[#F4F6F8]">
-              {habit.name}
-            </h3>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#98A2B3]">
-              <span className="font-medium" style={{ color: accentColor }}>
-                {category.name}
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="truncate text-lg font-semibold tracking-tight text-[#F4F6F8]">
+                {habit.name}
+              </h3>
+              <span
+                style={{
+                  backgroundColor: `${accentColor}16`,
+                  borderColor: `${accentColor}38`,
+                  color: accentColor,
+                }}
+                className="inline-flex max-w-[140px] shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium leading-tight"
+              >
+                <span
+                  className="h-2 w-2 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: accentColor }}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{category.name}</span>
               </span>
-              <span aria-hidden="true">·</span>
+            </div>
+
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#98A2B3]">
               <span>{formatBlockSummary(habit, t)}</span>
               {habit.frequency !== 'daily' && (
                 <>
@@ -108,6 +139,15 @@ export const HabitCard: React.FC<HabitCardProps> = ({
                 {t.streakLabel}: {streak.current}{' '}
                 {streak.current === 1 ? t.daySingular : t.dayPlural}
               </span>
+              {hasActiveReminder && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-mono-tabular text-[#D0D5DD]">
+                    <Bell className="h-3 w-3 text-[#C4F82A]" aria-hidden="true" />
+                    <span>{habit.reminderTime}</span>
+                  </span>
+                </>
+              )}
             </p>
           </div>
 
@@ -120,6 +160,59 @@ export const HabitCard: React.FC<HabitCardProps> = ({
             <Pencil className="h-[18px] w-[18px]" aria-hidden="true" />
           </button>
         </div>
+
+        {/* Colored Optional Note Box (compact & expandable with 1-tap edit) */}
+        {trimmedNote && noteStyle && (
+          <div
+            style={{
+              backgroundColor: noteStyle.bg,
+              borderColor: noteStyle.border,
+            }}
+            className="mt-3.5 flex items-start gap-2 rounded-xl border px-3 py-2.5"
+          >
+            <button
+              type="button"
+              onClick={() => setNoteExpanded((v) => !v)}
+              aria-expanded={noteExpanded}
+              aria-label={noteExpanded ? t.noteCollapseAria : t.noteExpandAria}
+              className="flex min-w-0 flex-1 items-start gap-2 text-left"
+            >
+              <StickyNote
+                className="mt-0.5 h-4 w-4 shrink-0"
+                style={{ color: noteStyle.icon }}
+                aria-hidden="true"
+              />
+              <span
+                style={{ color: noteStyle.text }}
+                className={`min-w-0 flex-1 text-xs leading-relaxed whitespace-pre-line break-words ${
+                  noteExpanded ? '' : 'line-clamp-2'
+                }`}
+              >
+                {trimmedNote}
+              </span>
+              {trimmedNote.length > 72 && (
+                <ChevronDown
+                  style={{ color: noteStyle.icon }}
+                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                    noteExpanded ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onEdit(habit, 'note')}
+              aria-label={`${habit.name} — ${t.noteEditAria}`}
+              title={t.noteEditAria}
+              style={{ color: noteStyle.icon }}
+              className="-mr-1 -my-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.08]"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {/* Progress Readout & Bar */}
         <div className="mt-4">

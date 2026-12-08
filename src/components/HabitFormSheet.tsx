@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Minus, Pipette, Plus, Trash2, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bell, Check, Minus, Pipette, Plus, StickyNote, Trash2, X } from 'lucide-react';
+import type { NotificationStatus } from '../hooks/useHabitReminders';
 import type { LanguageCode, TranslationStrings } from '../i18n/translations';
-import type { Habit, HabitCategory, HabitFrequency, HabitUnit } from '../types';
+import type { Habit, HabitCategory, HabitFrequency, HabitUnit, NoteColorId } from '../types';
 import {
   ALL_WEEKDAYS,
   COLOR_PRESETS,
@@ -11,8 +12,11 @@ import {
   getBlockSizes,
   getContrastInk,
   getFrequencyOptions,
+  getNoteColorStyle,
   getTodayKey,
   getWeekdayShortByIndex,
+  isValidReminderTime,
+  NOTE_COLOR_OPTIONS,
   parseDateKey,
   pickNextUnusedColor,
   resolveCategory,
@@ -27,16 +31,23 @@ export interface HabitFormValues {
   accent: string;
   frequency: HabitFrequency;
   weekdays: number[];
+  note?: string;
+  noteColor?: NoteColorId;
+  reminderTime?: string;
+  reminderEnabled?: boolean;
 }
 
 interface HabitFormSheetProps {
   isOpen: boolean;
   editingHabit: Habit | null;
+  focusSection?: 'note' | 'reminder' | null;
   categories: HabitCategory[];
+  notificationStatus: NotificationStatus;
   lang: LanguageCode;
   t: TranslationStrings;
   onAddCategory: (name: string, color: string) => HabitCategory;
   onUpdateCategory: (categoryId: string, patch: { name?: string; color?: string }) => void;
+  onRequestNotificationPermission: () => Promise<NotificationStatus>;
   onClose: () => void;
   onSave: (values: HabitFormValues, existingId?: string) => void;
   onDelete?: (habitId: string) => void;
@@ -47,11 +58,14 @@ const QUICK_BLOCKS = [2, 3, 4, 5, 6, 8, 10];
 export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
   isOpen,
   editingHabit,
+  focusSection = null,
   categories,
+  notificationStatus,
   lang,
   t,
   onAddCategory,
   onUpdateCategory,
+  onRequestNotificationPermission,
   onClose,
   onSave,
   onDelete,
@@ -64,6 +78,16 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
   const [accent, setAccent] = useState<string>('lime');
   const [frequency, setFrequency] = useState<HabitFrequency>('daily');
   const [weekdays, setWeekdays] = useState<number[]>([...ALL_WEEKDAYS]);
+
+  // Optional note & 6-color highlight
+  const [note, setNote] = useState<string>('');
+  const [noteColor, setNoteColor] = useState<NoteColorId>('yellow');
+
+  // Optional reminder alarm
+  const [reminderEnabled, setReminderEnabled] = useState<boolean>(false);
+  const [reminderTime, setReminderTime] = useState<string>('09:00');
+
+  const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Inline edit of currently selected category
   const [categoryDraft, setCategoryDraft] = useState<string>('');
@@ -98,6 +122,12 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
           ? editingHabit.weekdays
           : [...ALL_WEEKDAYS]
       );
+      setNote(editingHabit.note ?? '');
+      setNoteColor(editingHabit.noteColor ?? 'yellow');
+      setReminderEnabled(Boolean(editingHabit.reminderEnabled && editingHabit.reminderTime));
+      setReminderTime(
+        isValidReminderTime(editingHabit.reminderTime) ? editingHabit.reminderTime : '09:00'
+      );
     } else {
       const firstCat = categories[0];
       setName('');
@@ -109,9 +139,22 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
       setCategoryDraft(firstCat?.name ?? 'Limette');
       setFrequency('daily');
       setWeekdays([...ALL_WEEKDAYS]);
+      setNote('');
+      setNoteColor('yellow');
+      setReminderEnabled(false);
+      setReminderTime('09:00');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, editingHabit]);
+
+  useEffect(() => {
+    if (!isOpen || focusSection !== 'note') return;
+    const timer = window.setTimeout(() => {
+      noteTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      noteTextareaRef.current?.focus();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusSection, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -242,6 +285,9 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
           ? weekdays
           : [anchorWeekday];
 
+    const trimmedNote = note.trim().slice(0, 500);
+    const validTime = isValidReminderTime(reminderTime) ? reminderTime : undefined;
+
     onSave(
       {
         name: trimmed,
@@ -251,11 +297,25 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
         accent: selectedCategory.id,
         frequency,
         weekdays: finalWeekdays,
+        note: trimmedNote || undefined,
+        noteColor: trimmedNote ? noteColor : undefined,
+        reminderTime: validTime && (reminderEnabled || editingHabit?.reminderTime) ? validTime : undefined,
+        reminderEnabled: validTime ? reminderEnabled : undefined,
       },
       editingHabit?.id
     );
     onClose();
   };
+
+  const noteColorLabels: Record<NoteColorId, string> = {
+    yellow: t.noteColorYellow,
+    blue: t.noteColorBlue,
+    green: t.noteColorGreen,
+    orange: t.noteColorOrange,
+    purple: t.noteColorPurple,
+    gray: t.noteColorGray,
+  };
+  const activeNoteStyle = getNoteColorStyle(noteColor);
 
   const isCategoryDirty =
     categoryDraft.trim().length > 0 && categoryDraft.trim() !== selectedCategory.name;
@@ -764,6 +824,136 @@ export const HabitFormSheet: React.FC<HabitFormSheetProps> = ({
                     </button>
                   )}
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* Optional Note with 6 Dark-Mode Colors */}
+          <div className="border-t border-white/[0.08] pt-5">
+            <label
+              htmlFor="habit-note"
+              className="flex items-center gap-2 text-sm font-medium text-[#D0D5DD]"
+            >
+              <StickyNote
+                className="h-4 w-4 shrink-0"
+                style={{ color: activeNoteStyle.icon }}
+                aria-hidden="true"
+              />
+              <span>{t.noteSectionTitle}</span>
+            </label>
+
+            <textarea
+              ref={noteTextareaRef}
+              id="habit-note"
+              rows={3}
+              maxLength={500}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={t.notePlaceholder}
+              style={
+                note.trim()
+                  ? {
+                      backgroundColor: activeNoteStyle.bg,
+                      borderColor: activeNoteStyle.border,
+                    }
+                  : undefined
+              }
+              className="mt-2.5 w-full resize-none rounded-xl border border-white/[0.12] bg-[#0B0D10] px-3.5 py-3 text-sm leading-relaxed text-[#F4F6F8] placeholder:text-[#667085] focus:border-[#C4F82A] focus:outline-none"
+            />
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-[#98A2B3]">{t.noteColorLabel}</span>
+              <div className="flex items-center gap-2">
+                {NOTE_COLOR_OPTIONS.map((opt) => {
+                  const selected = noteColor === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setNoteColor(opt.id)}
+                      aria-label={noteColorLabels[opt.id]}
+                      title={noteColorLabels[opt.id]}
+                      aria-pressed={selected}
+                      style={{ backgroundColor: opt.hex }}
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg transition-transform active:scale-95 ${
+                        selected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#14171D]' : 'opacity-85 hover:opacity-100'
+                      }`}
+                    >
+                      {selected && (
+                        <Check
+                          className="h-4 w-4 stroke-[3]"
+                          style={{ color: getContrastInk(opt.hex) }}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Optional Reminder Time (Alarm) */}
+          <div className="border-t border-white/[0.08] pt-5">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-sm font-medium text-[#F4F6F8]">
+                  <Bell className="h-4 w-4 shrink-0 text-[#C4F82A]" aria-hidden="true" />
+                  <span>{t.reminderSectionTitle}</span>
+                </p>
+                <p className="mt-0.5 text-xs text-[#98A2B3]">{t.reminderSectionDesc}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={reminderEnabled}
+                onClick={() => setReminderEnabled((v) => !v)}
+                className={`relative flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors ${
+                  reminderEnabled ? 'bg-[#C4F82A]' : 'bg-[#262B37]'
+                }`}
+              >
+                <span
+                  className={`h-6 w-6 rounded-full transition-transform duration-150 ${
+                    reminderEnabled
+                      ? 'translate-x-6 bg-[#0B0D10]'
+                      : 'translate-x-0 bg-[#98A2B3]'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {reminderEnabled && (
+              <div className="mt-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    htmlFor="habit-reminder-time"
+                    className="text-xs font-medium text-[#D0D5DD]"
+                  >
+                    {t.reminderTimeLabel}
+                  </label>
+                  <input
+                    id="habit-reminder-time"
+                    type="time"
+                    value={reminderTime}
+                    onChange={(e) => {
+                      if (e.target.value) setReminderTime(e.target.value);
+                    }}
+                    className="font-mono-tabular min-h-[46px] rounded-xl border border-white/[0.14] bg-[#0B0D10] px-3.5 text-base font-semibold text-[#F4F6F8] [color-scheme:dark] focus:border-[#C4F82A] focus:outline-none"
+                  />
+                </div>
+
+                {notificationStatus === 'default' && (
+                  <div className="flex flex-col gap-2 rounded-xl border border-white/[0.1] bg-[#0B0D10] p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-[#98A2B3]">{t.reminderEnableNotifHint}</p>
+                    <button
+                      type="button"
+                      onClick={() => void onRequestNotificationPermission()}
+                      className="min-h-[40px] shrink-0 rounded-lg bg-[#C4F82A] px-3 text-xs font-semibold text-[#0B0D10] transition-transform active:scale-[0.97] whitespace-nowrap"
+                    >
+                      {t.reminderEnableNotifBtn}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

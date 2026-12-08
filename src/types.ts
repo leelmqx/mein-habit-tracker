@@ -23,6 +23,8 @@ export interface UserProfile {
   order: number;
 }
 
+export type NoteColorId = 'yellow' | 'blue' | 'green' | 'orange' | 'purple' | 'gray';
+
 export interface Habit {
   id: string;
   name: string;
@@ -37,6 +39,14 @@ export interface Habit {
   weekdays: number[];
   /** Local creation date (YYYY-MM-DD); habit appears in calendar from this date onwards */
   createdAt: string;
+  /** Optional free-text note (e.g., training cues or motivation) */
+  note?: string;
+  /** Optional dark-mode highlight color for the note */
+  noteColor?: NoteColorId;
+  /** Optional daily reminder time in 24h HH:MM format */
+  reminderTime?: string;
+  /** Optional toggle enabling/disabling the daily reminder alarm */
+  reminderEnabled?: boolean;
 }
 
 /**

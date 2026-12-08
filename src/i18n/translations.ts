@@ -319,6 +319,45 @@ export interface TranslationStrings {
   toastProfileSwitched: (name: string) => string;
   activeProfileLabel: string;
   switchProfileBtn: string;
+
+  // Notes, Category Filter & Reminder Alarms
+  filterEmptyCategoryTitle: (categoryName: string) => string;
+  filterShowAllBtn: string;
+  noteSectionTitle: string;
+  notePlaceholder: string;
+  noteColorLabel: string;
+  noteColorYellow: string;
+  noteColorBlue: string;
+  noteColorGreen: string;
+  noteColorOrange: string;
+  noteColorPurple: string;
+  noteColorGray: string;
+  noteEditAria: string;
+  noteExpandAria: string;
+  noteCollapseAria: string;
+  reminderSectionTitle: string;
+  reminderSectionDesc: string;
+  reminderTimeLabel: string;
+  reminderEnableNotifHint: string;
+  reminderEnableNotifBtn: string;
+  notifCardTitle: string;
+  notifCardDesc: string;
+  notifStatusLabel: string;
+  notifStatusGranted: string;
+  notifStatusDefault: string;
+  notifStatusDenied: string;
+  notifStatusUnsupported: string;
+  notifRequestBtn: string;
+  notifTestAlarmBtn: string;
+  notifDeniedHint: string;
+  alarmBannerLabel: string;
+  alarmCompleteBtn: string;
+  alarmSnoozeBtn: string;
+  alarmDismissBtn: string;
+  alarmNotifBody: (goalSummary: string) => string;
+  toastAlarmSnoozed: (name: string) => string;
+  toastNotifEnabled: string;
+  toastNotifBlocked: string;
 }
 
 const DE: TranslationStrings = {
@@ -539,6 +578,44 @@ const DE: TranslationStrings = {
   toastProfileSwitched: (n) => `Profil gewechselt: ${n}`,
   activeProfileLabel: 'Aktives Profil',
   switchProfileBtn: 'Profil wechseln',
+
+  filterEmptyCategoryTitle: (c) => `Keine geplanten Habits in „${c}“ für diesen Tag`,
+  filterShowAllBtn: 'Alle Kategorien zeigen',
+  noteSectionTitle: 'Notiz (optional)',
+  notePlaceholder: 'z. B. Trainingshinweis, Technik-Tipp oder Motivation …',
+  noteColorLabel: 'Notizfarbe',
+  noteColorYellow: 'Gelb',
+  noteColorBlue: 'Blau',
+  noteColorGreen: 'Grün',
+  noteColorOrange: 'Orange',
+  noteColorPurple: 'Lila',
+  noteColorGray: 'Grau',
+  noteEditAria: 'Notiz bearbeiten',
+  noteExpandAria: 'Notiz vollständig anzeigen',
+  noteCollapseAria: 'Notiz einklappen',
+  reminderSectionTitle: 'Erinnerung (Alarm)',
+  reminderSectionDesc: 'Weckt dich zur gewünschten Uhrzeit, solange das Habit heute noch offen ist.',
+  reminderTimeLabel: 'Uhrzeit (HH:MM)',
+  reminderEnableNotifHint: 'Für System-Benachrichtigungen bitte Browser-Benachrichtigungen erlauben.',
+  reminderEnableNotifBtn: 'Benachrichtigungen erlauben',
+  notifCardTitle: 'Benachrichtigungen & Alarme',
+  notifCardDesc: 'Aktiviere Browser-Benachrichtigungen, damit Erinnerungszeiten dich auch im Hintergrund erreichen.',
+  notifStatusLabel: 'Browser-Status',
+  notifStatusGranted: 'Erlaubt (aktiv)',
+  notifStatusDefault: 'Noch nicht aktiviert',
+  notifStatusDenied: 'Im Browser blockiert',
+  notifStatusUnsupported: 'Von diesem Browser nicht unterstützt',
+  notifRequestBtn: 'Benachrichtigungen aktivieren',
+  notifTestAlarmBtn: 'Alarm testen',
+  notifDeniedHint: 'Erlaube Benachrichtigungen in den Website-Einstellungen deines Browsers (Schloss-Symbol in der Adressleiste).',
+  alarmBannerLabel: 'Erinnerung',
+  alarmCompleteBtn: 'Erledigen',
+  alarmSnoozeBtn: '5 Min. Schlummern',
+  alarmDismissBtn: 'Schließen',
+  alarmNotifBody: (summary) => `Noch offen heute: ${summary}`,
+  toastAlarmSnoozed: (n) => `Erinnerung für „${n}“ um 5 Min. verschoben`,
+  toastNotifEnabled: 'Browser-Benachrichtigungen aktiviert',
+  toastNotifBlocked: 'Benachrichtigungen wurden im Browser blockiert',
 };
 
 const EN: TranslationStrings = {
@@ -759,6 +836,44 @@ const EN: TranslationStrings = {
   toastProfileSwitched: (n) => `Switched to ${n}`,
   activeProfileLabel: 'Active profile',
   switchProfileBtn: 'Switch profile',
+
+  filterEmptyCategoryTitle: (c) => `No scheduled habits in “${c}” for this day`,
+  filterShowAllBtn: 'Show all categories',
+  noteSectionTitle: 'Note (optional)',
+  notePlaceholder: 'e.g. Form cue, routine tip, or motivation…',
+  noteColorLabel: 'Note color',
+  noteColorYellow: 'Yellow',
+  noteColorBlue: 'Blue',
+  noteColorGreen: 'Green',
+  noteColorOrange: 'Orange',
+  noteColorPurple: 'Purple',
+  noteColorGray: 'Gray',
+  noteEditAria: 'Edit note',
+  noteExpandAria: 'Expand note',
+  noteCollapseAria: 'Collapse note',
+  reminderSectionTitle: 'Reminder (Alarm)',
+  reminderSectionDesc: 'Alerts you at the chosen time if this habit is not yet completed today.',
+  reminderTimeLabel: 'Time (HH:MM)',
+  reminderEnableNotifHint: 'Allow browser notifications to receive system alerts.',
+  reminderEnableNotifBtn: 'Allow notifications',
+  notifCardTitle: 'Notifications & Alarms',
+  notifCardDesc: 'Enable browser notifications so scheduled habit alarms can alert you reliably.',
+  notifStatusLabel: 'Browser status',
+  notifStatusGranted: 'Allowed (active)',
+  notifStatusDefault: 'Not enabled yet',
+  notifStatusDenied: 'Blocked in browser',
+  notifStatusUnsupported: 'Not supported by this browser',
+  notifRequestBtn: 'Enable notifications',
+  notifTestAlarmBtn: 'Test alarm',
+  notifDeniedHint: 'Allow notifications in your browser site settings (lock icon in the address bar).',
+  alarmBannerLabel: 'Reminder',
+  alarmCompleteBtn: 'Complete',
+  alarmSnoozeBtn: 'Snooze 5 min',
+  alarmDismissBtn: 'Dismiss',
+  alarmNotifBody: (summary) => `Still open today: ${summary}`,
+  toastAlarmSnoozed: (n) => `Reminder for “${n}” snoozed for 5 min`,
+  toastNotifEnabled: 'Browser notifications enabled',
+  toastNotifBlocked: 'Notifications are blocked in your browser',
 };
 
 const AZ: TranslationStrings = {
@@ -979,6 +1094,44 @@ const AZ: TranslationStrings = {
   toastProfileSwitched: (n) => `Profil dəyişdirildi: ${n}`,
   activeProfileLabel: 'Aktiv profil',
   switchProfileBtn: 'Profili dəyiş',
+
+  filterEmptyCategoryTitle: (c) => `Bu gün üçün «${c}» kateqoriyasında planlı vərdiş yoxdur`,
+  filterShowAllBtn: 'Bütün kateqoriyaları göstər',
+  noteSectionTitle: 'Qeyd (istəyə bağlı)',
+  notePlaceholder: 'məs. Məşq ipucu, texnika və ya motivasiya…',
+  noteColorLabel: 'Qeyd rəngi',
+  noteColorYellow: 'Sarı',
+  noteColorBlue: 'Mavi',
+  noteColorGreen: 'Yaşıl',
+  noteColorOrange: 'Narıncı',
+  noteColorPurple: 'Bənövşəyi',
+  noteColorGray: 'Boz',
+  noteEditAria: 'Qeydi redaktə et',
+  noteExpandAria: 'Qeydi tam aç',
+  noteCollapseAria: 'Qeydi yığ',
+  reminderSectionTitle: 'Xatırlatma (Siqnal)',
+  reminderSectionDesc: 'Vərdiş bu gün tamamlanmayıbsa seçilmiş vaxtda xəbərdarlıq edir.',
+  reminderTimeLabel: 'Vaxt (SS:DD)',
+  reminderEnableNotifHint: 'Sistem bildirişləri üçün brauzer bildirişlərinə icazə verin.',
+  reminderEnableNotifBtn: 'Bildirişlərə icazə ver',
+  notifCardTitle: 'Bildirişlər və siqnallar',
+  notifCardDesc: 'Xatırlatmaların vaxtında çatması üçün brauzer bildirişlərini aktiv edin.',
+  notifStatusLabel: 'Brauzer statusu',
+  notifStatusGranted: 'İcazə verilib (aktiv)',
+  notifStatusDefault: 'Hələ aktiv edilməyib',
+  notifStatusDenied: 'Brauzerdə bloklanıb',
+  notifStatusUnsupported: 'Bu brauzer dəstəkləmir',
+  notifRequestBtn: 'Bildirişləri aktiv et',
+  notifTestAlarmBtn: 'Siqnalı yoxla',
+  notifDeniedHint: 'Brauzerin sayt ayarlarından (ünvan sətrindəki kilid işarəsi) bildirişlərə icazə verin.',
+  alarmBannerLabel: 'Xatırlatma',
+  alarmCompleteBtn: 'Tamamla',
+  alarmSnoozeBtn: '5 dəq. təxirə sal',
+  alarmDismissBtn: 'Bağla',
+  alarmNotifBody: (summary) => `Bu gün qalıb: ${summary}`,
+  toastAlarmSnoozed: (n) => `«${n}» xatırlatması 5 dəq. təxirə salındı`,
+  toastNotifEnabled: 'Brauzer bildirişləri aktiv edildi',
+  toastNotifBlocked: 'Bildirişlər brauzerdə bloklanıb',
 };
 
 const RU: TranslationStrings = {
@@ -1199,6 +1352,44 @@ const RU: TranslationStrings = {
   toastProfileSwitched: (n) => `Активный профиль: ${n}`,
   activeProfileLabel: 'Активный профиль',
   switchProfileBtn: 'Сменить профиль',
+
+  filterEmptyCategoryTitle: (c) => `В категории «${c}» нет привычек на этот день`,
+  filterShowAllBtn: 'Показать все категории',
+  noteSectionTitle: 'Заметка (необязательно)',
+  notePlaceholder: 'напр. Совет по технике, напоминание или мотивация…',
+  noteColorLabel: 'Цвет заметки',
+  noteColorYellow: 'Жёлтый',
+  noteColorBlue: 'Синий',
+  noteColorGreen: 'Зелёный',
+  noteColorOrange: 'Оранжевый',
+  noteColorPurple: 'Фиолетовый',
+  noteColorGray: 'Серый',
+  noteEditAria: 'Редактировать заметку',
+  noteExpandAria: 'Развернуть заметку',
+  noteCollapseAria: 'Свернуть заметку',
+  reminderSectionTitle: 'Напоминание (будильник)',
+  reminderSectionDesc: 'Сработает в указанное время, если привычка ещё не выполнена сегодня.',
+  reminderTimeLabel: 'Время (ЧЧ:ММ)',
+  reminderEnableNotifHint: 'Разрешите уведомления браузера для системных оповещений.',
+  reminderEnableNotifBtn: 'Разрешить уведомления',
+  notifCardTitle: 'Уведомления и будильники',
+  notifCardDesc: 'Включите уведомления браузера, чтобы напоминания приходили вовремя.',
+  notifStatusLabel: 'Статус браузера',
+  notifStatusGranted: 'Разрешено (активно)',
+  notifStatusDefault: 'Ещё не включено',
+  notifStatusDenied: 'Заблокировано в браузере',
+  notifStatusUnsupported: 'Не поддерживается браузером',
+  notifRequestBtn: 'Включить уведомления',
+  notifTestAlarmBtn: 'Проверить сигнал',
+  notifDeniedHint: 'Разрешите уведомления в настройках сайта (значок замка в адресной строке).',
+  alarmBannerLabel: 'Напоминание',
+  alarmCompleteBtn: 'Выполнить',
+  alarmSnoozeBtn: 'Отложить на 5 мин.',
+  alarmDismissBtn: 'Закрыть',
+  alarmNotifBody: (summary) => `Ещё открыто сегодня: ${summary}`,
+  toastAlarmSnoozed: (n) => `Напоминание «${n}» отложено на 5 мин.`,
+  toastNotifEnabled: 'Уведомления браузера включены',
+  toastNotifBlocked: 'Уведомления заблокированы в браузере',
 };
 
 const TR: TranslationStrings = {
@@ -1419,6 +1610,44 @@ const TR: TranslationStrings = {
   toastProfileSwitched: (n) => `Profil değiştirildi: ${n}`,
   activeProfileLabel: 'Aktif profil',
   switchProfileBtn: 'Profil değiştir',
+
+  filterEmptyCategoryTitle: (c) => `Bu gün için “${c}” kategorisinde planlı alışkanlık yok`,
+  filterShowAllBtn: 'Tüm kategorileri göster',
+  noteSectionTitle: 'Not (isteğe bağlı)',
+  notePlaceholder: 'örn. Antrenman ipucu, teknik notu veya motivasyon…',
+  noteColorLabel: 'Not rengi',
+  noteColorYellow: 'Sarı',
+  noteColorBlue: 'Mavi',
+  noteColorGreen: 'Yeşil',
+  noteColorOrange: 'Turuncu',
+  noteColorPurple: 'Mor',
+  noteColorGray: 'Gri',
+  noteEditAria: 'Notu düzenle',
+  noteExpandAria: 'Notu genişlet',
+  noteCollapseAria: 'Notu daralt',
+  reminderSectionTitle: 'Hatırlatma (Alarm)',
+  reminderSectionDesc: 'Alışkanlık bugün henüz tamamlanmadıysa seçilen saatte seni uyarır.',
+  reminderTimeLabel: 'Saat (SS:DD)',
+  reminderEnableNotifHint: 'Sistem bildirimleri için tarayıcı bildirimlerine izin ver.',
+  reminderEnableNotifBtn: 'Bildirimlere izin ver',
+  notifCardTitle: 'Bildirimler ve Alarmlar',
+  notifCardDesc: 'Zamanlanmış hatırlatmaların sana ulaşması için tarayıcı bildirimlerini etkinleştir.',
+  notifStatusLabel: 'Tarayıcı durumu',
+  notifStatusGranted: 'İzin verildi (aktif)',
+  notifStatusDefault: 'Henüz etkinleştirilmedi',
+  notifStatusDenied: 'Tarayıcıda engellendi',
+  notifStatusUnsupported: 'Bu tarayıcı desteklemiyor',
+  notifRequestBtn: 'Bildirimleri etkinleştir',
+  notifTestAlarmBtn: 'Alarmı test et',
+  notifDeniedHint: 'Adres çubuğundaki kilit simgesinden site bildirimlerine izin verin.',
+  alarmBannerLabel: 'Hatırlatma',
+  alarmCompleteBtn: 'Tamamla',
+  alarmSnoozeBtn: '5 dk ertele',
+  alarmDismissBtn: 'Kapat',
+  alarmNotifBody: (summary) => `Bugün kalan: ${summary}`,
+  toastAlarmSnoozed: (n) => `“${n}” hatırlatması 5 dk ertelendi`,
+  toastNotifEnabled: 'Tarayıcı bildirimleri etkinleştirildi',
+  toastNotifBlocked: 'Bildirimler tarayıcıda engellendi',
 };
 
 /** Helper to derive concise localized packs over EN defaults so every key is guaranteed present */

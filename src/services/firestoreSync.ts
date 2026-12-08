@@ -22,9 +22,17 @@ import type {
   HabitFrequency,
   HabitLogs,
   HabitUnit,
+  NoteColorId,
   UserProfile,
 } from '../types';
-import { ALL_WEEKDAYS, DEFAULT_CATEGORIES, getTodayKey, normalizeHexColor } from '../utils/habits';
+import {
+  ALL_WEEKDAYS,
+  DEFAULT_CATEGORIES,
+  getTodayKey,
+  isValidReminderTime,
+  normalizeHexColor,
+  VALID_NOTE_COLORS,
+} from '../utils/habits';
 import { DEFAULT_SETTINGS } from '../utils/storage';
 
 export enum OperationType {
@@ -153,7 +161,17 @@ function sanitizeHabitDoc(docId: string, raw: Record<string, unknown>): (Habit &
       ? Math.round(raw.order)
       : 0;
 
-  return {
+  const note =
+    typeof raw.note === 'string' && raw.note.trim() ? raw.note.trim().slice(0, 500) : undefined;
+  const noteColor =
+    typeof raw.noteColor === 'string' && VALID_NOTE_COLORS.has(raw.noteColor as NoteColorId)
+      ? (raw.noteColor as NoteColorId)
+      : undefined;
+  const reminderTime = isValidReminderTime(raw.reminderTime) ? raw.reminderTime : undefined;
+  const reminderEnabled =
+    typeof raw.reminderEnabled === 'boolean' ? raw.reminderEnabled : undefined;
+
+  const habitDoc: Habit & { order: number } = {
     id: docId,
     name,
     unit,
@@ -165,6 +183,17 @@ function sanitizeHabitDoc(docId: string, raw: Record<string, unknown>): (Habit &
     createdAt,
     order,
   };
+
+  if (note !== undefined) {
+    habitDoc.note = note;
+    if (noteColor) habitDoc.noteColor = noteColor;
+  }
+  if (reminderTime !== undefined) {
+    habitDoc.reminderTime = reminderTime;
+    habitDoc.reminderEnabled = Boolean(reminderEnabled);
+  }
+
+  return habitDoc;
 }
 
 function sanitizeProfileCategories(raw: unknown): HabitCategory[] {
@@ -265,7 +294,7 @@ function buildHabitPayload(habit: Habit, order: number) {
         .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6)
     )
   );
-  return {
+  const payload: Record<string, unknown> = {
     id: habit.id.slice(0, 100),
     name: habit.name.trim().slice(0, 80) || 'Habit',
     unit: VALID_UNITS.has(habit.unit) ? habit.unit : 'reps',
@@ -278,6 +307,21 @@ function buildHabitPayload(habit: Habit, order: number) {
     order: Math.max(0, Math.min(10000, Math.round(order))),
     updatedAt: new Date().toISOString(),
   };
+
+  const trimmedNote = typeof habit.note === 'string' ? habit.note.trim().slice(0, 500) : '';
+  if (trimmedNote) {
+    payload.note = trimmedNote;
+    if (habit.noteColor && VALID_NOTE_COLORS.has(habit.noteColor)) {
+      payload.noteColor = habit.noteColor;
+    }
+  }
+
+  if (isValidReminderTime(habit.reminderTime)) {
+    payload.reminderTime = habit.reminderTime;
+    payload.reminderEnabled = Boolean(habit.reminderEnabled);
+  }
+
+  return payload;
 }
 
 // ===============================================================

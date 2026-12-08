@@ -55,6 +55,44 @@ export function playTimerCompleteChime(): void {
   }
 }
 
+/**
+ * Plays a clear, attention-getting multi-pulse alarm tone for scheduled habit reminders
+ * using Web Audio synthesis (100% offline, no external sound files needed).
+ */
+export function playAlarmRingtone(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const pulses = [
+    // Pulse 1
+    { freq: 783.99, start: 0.0, dur: 0.14, peak: 0.24 },   // G5
+    { freq: 1046.5, start: 0.14, dur: 0.18, peak: 0.26 },  // C6
+    // Pulse 2
+    { freq: 783.99, start: 0.46, dur: 0.14, peak: 0.24 },  // G5
+    { freq: 1046.5, start: 0.60, dur: 0.18, peak: 0.26 },  // C6
+    // Pulse 3
+    { freq: 880.0, start: 0.92, dur: 0.16, peak: 0.25 },   // A5
+    { freq: 1318.5, start: 1.08, dur: 0.34, peak: 0.28 },  // E6
+  ];
+
+  for (const n of pulses) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(n.freq, now + n.start);
+
+    gain.gain.setValueAtTime(0.0001, now + n.start);
+    gain.gain.exponentialRampToValueAtTime(n.peak, now + n.start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + n.start);
+    osc.stop(now + n.start + n.dur + 0.03);
+  }
+}
+
 export function triggerHaptic(pattern: number | number[] = 12, enabled = true): void {
   if (!enabled) return;
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {

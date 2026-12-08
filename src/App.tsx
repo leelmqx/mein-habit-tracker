@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
+import { HabitAlarmBanner } from './components/HabitAlarmBanner';
 import { HabitCard } from './components/HabitCard';
 import { HabitFormSheet, type HabitFormValues } from './components/HabitFormSheet';
 import { HistoryView } from './components/HistoryView';
@@ -26,6 +27,7 @@ import { ProfileSwitcherSheet } from './components/ProfileSwitcherSheet';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsView } from './components/SettingsView';
 import { auth, isFirebaseConfigured } from './firebase';
+import { useHabitReminders } from './hooks/useHabitReminders';
 import { useHabitTimers } from './hooks/useHabitTimers';
 import { getTranslations, isRtlLanguage } from './i18n/translations';
 import {
@@ -146,6 +148,7 @@ export default function App() {
   // Habit create/edit modal state
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+  const [editingFocusSection, setEditingFocusSection] = useState<'note' | 'reminder' | null>(null);
 
   // Brief non-intrusive feedback toast
   const [toast, setToast] = useState<string | null>(null);
@@ -374,6 +377,78 @@ export default function App() {
     onComplete: handleTimerComplete,
   });
 
+  // Habit reminder alarms & Web Notification permission
+  const {
+    notificationStatus,
+    activeAlarms,
+    requestNotificationPermission,
+    dismissAlarm,
+    snoozeAlarm,
+    triggerTestAlarm,
+  } = useHabitReminders({
+    profileId: activeProfile?.id ?? null,
+    habits,
+    logs,
+    settings,
+    t,
+  });
+
+  const handleRequestNotificationPermission = useCallback(async () => {
+    const result = await requestNotificationPermission();
+    if (result === 'granted') {
+      showToast(t.toastNotifEnabled);
+    } else if (result === 'denied') {
+      showToast(t.toastNotifBlocked);
+    }
+    return result;
+  }, [requestNotificationPermission, showToast, t]);
+
+  const handleAlarmComplete = useCallback(
+    (habitId: string) => {
+      const targetHabit = habitsRef.current.find((h) => h.id === habitId);
+      if (!targetHabit) {
+        dismissAlarm(habitId);
+        return;
+      }
+      const currentTodayKey = getTodayKey();
+      triggerHaptic([16, 30, 16], settingsRef.current.hapticsEnabled);
+
+      const allDoneStates = Array.from({ length: targetHabit.blockCount }, () => true);
+      setLogs((prev) => ({
+        ...prev,
+        [currentTodayKey]: {
+          ...(prev[currentTodayKey] ?? {}),
+          [habitId]: allDoneStates,
+        },
+      }));
+
+      if (uid && activeProfileId) {
+        void saveHabitBlockStatesToCloud(
+          uid,
+          activeProfileId,
+          currentTodayKey,
+          habitId,
+          allDoneStates
+        );
+      }
+
+      dismissAlarm(habitId);
+      showToast(t.toastBlockDone(targetHabit.name));
+    },
+    [activeProfileId, dismissAlarm, showToast, t, uid]
+  );
+
+  const handleAlarmSnooze = useCallback(
+    (habitId: string) => {
+      const targetHabit = habitsRef.current.find((h) => h.id === habitId);
+      snoozeAlarm(habitId, 5);
+      if (targetHabit) {
+        showToast(t.toastAlarmSnoozed(targetHabit.name));
+      }
+    },
+    [showToast, snoozeAlarm, t]
+  );
+
   // Toggle a single block tile
   const handleToggleBlock = useCallback(
     (habitId: string, blockIndex: number) => {
@@ -431,13 +506,40 @@ export default function App() {
   // Save new or edited habit (new habits always start from creation date = today)
   const handleSaveHabit = useCallback(
     (values: HabitFormValues, existingId?: string) => {
+      const optionalFields: Pick<
+        Habit,
+        'note' | 'noteColor' | 'reminderTime' | 'reminderEnabled'
+      > = {};
+      const trimmedNote = values.note?.trim();
+      if (trimmedNote) {
+        optionalFields.note = trimmedNote.slice(0, 500);
+        if (values.noteColor) {
+          optionalFields.noteColor = values.noteColor;
+        }
+      }
+      if (values.reminderTime) {
+        optionalFields.reminderTime = values.reminderTime;
+        optionalFields.reminderEnabled = Boolean(values.reminderEnabled);
+      }
+
       if (existingId) {
         const currentList = habitsRef.current;
         const existingIndex = currentList.findIndex((h) => h.id === existingId);
         const existing = existingIndex >= 0 ? currentList[existingIndex] : null;
         if (!existing) return;
 
-        const updated: Habit = { ...existing, ...values };
+        const updated: Habit = {
+          id: existing.id,
+          name: values.name,
+          unit: values.unit,
+          dailyGoal: values.dailyGoal,
+          blockCount: values.blockCount,
+          accent: values.accent,
+          frequency: values.frequency,
+          weekdays: values.weekdays,
+          createdAt: existing.createdAt,
+          ...optionalFields,
+        };
         setHabits((prev) => prev.map((h) => (h.id === existingId ? updated : h)));
         reset(existingId);
 
@@ -451,8 +553,15 @@ export default function App() {
             typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
               ? crypto.randomUUID()
               : `habit-${Date.now()}`,
-          ...values,
+          name: values.name,
+          unit: values.unit,
+          dailyGoal: values.dailyGoal,
+          blockCount: values.blockCount,
+          accent: values.accent,
+          frequency: values.frequency,
+          weekdays: values.weekdays,
           createdAt: getTodayKey(),
+          ...optionalFields,
         };
         const nextOrder = habitsRef.current.length;
         setHabits((prev) => [...prev, created]);
@@ -808,11 +917,13 @@ export default function App() {
 
   const openCreateSheet = () => {
     setEditingHabit(null);
+    setEditingFocusSection(null);
     setSheetOpen(true);
   };
 
-  const openEditSheet = (habit: Habit) => {
+  const openEditSheet = (habit: Habit, focusSection?: 'note' | 'reminder') => {
     setEditingHabit(habit);
+    setEditingFocusSection(focusSection ?? null);
     setSheetOpen(true);
   };
 
@@ -840,14 +951,20 @@ export default function App() {
     [categories, scheduledHabits]
   );
 
+  // Only reset category filter if that category no longer exists in the profile
   useEffect(() => {
     if (
       categoryFilter !== 'all' &&
-      !activeCategories.some((cat) => cat.id === categoryFilter)
+      !categories.some((cat) => cat.id === categoryFilter)
     ) {
       setCategoryFilter('all');
     }
-  }, [activeCategories, categoryFilter]);
+  }, [categories, categoryFilter]);
+
+  const selectedFilterCategory = useMemo(
+    () => categories.find((cat) => cat.id === categoryFilter) ?? null,
+    [categories, categoryFilter]
+  );
 
   const groupedHabits = useMemo(() => {
     const categoriesToShow =
@@ -1100,6 +1217,17 @@ export default function App() {
           </div>
         )}
 
+        {/* Prominent In-App Habit Reminder Alarm Banner */}
+        <HabitAlarmBanner
+          alarms={activeAlarms}
+          habits={habits}
+          categories={categories}
+          t={t}
+          onComplete={handleAlarmComplete}
+          onSnooze={handleAlarmSnooze}
+          onDismiss={dismissAlarm}
+        />
+
         {/* Live Timer Jump Banner when browsing other tabs */}
         {activeTab !== 'today' && runningTimers.length > 0 && (
           <button
@@ -1345,8 +1473,8 @@ export default function App() {
               </div>
             ) : (
               <div className="space-y-6">
-                {/* Interactive Category Filter Bar */}
-                {activeCategories.length > 1 && (
+                {/* Interactive Category Filter Bar (All + existing profile categories) */}
+                {categories.length > 0 && (
                   <div
                     role="tablist"
                     aria-label={t.categoriesTitle}
@@ -1365,7 +1493,7 @@ export default function App() {
                     >
                       {t.all} ({scheduledHabits.length})
                     </button>
-                    {activeCategories.map((cat) => {
+                    {categories.map((cat) => {
                       const count = scheduledHabits.filter(
                         (h) => resolveCategory(h.accent, categories).id === cat.id
                       ).length;
@@ -1390,7 +1518,9 @@ export default function App() {
                           className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                             isSelected
                               ? 'font-semibold'
-                              : 'border-white/[0.08] bg-[#14171D] text-[#D0D5DD] hover:border-white/[0.16]'
+                              : count === 0
+                                ? 'border-white/[0.06] bg-[#14171D]/60 text-[#98A2B3] hover:border-white/[0.14] hover:text-[#D0D5DD]'
+                                : 'border-white/[0.08] bg-[#14171D] text-[#D0D5DD] hover:border-white/[0.16]'
                           }`}
                         >
                           <span
@@ -1411,6 +1541,22 @@ export default function App() {
                         </button>
                       );
                     })}
+                  </div>
+                )}
+
+                {/* Empty Filter State when chosen category has 0 scheduled habits on selectedDate */}
+                {groupedHabits.length === 0 && selectedFilterCategory && (
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] px-6 py-9 text-center">
+                    <p className="text-sm font-medium text-[#D0D5DD]">
+                      {t.filterEmptyCategoryTitle(selectedFilterCategory.name)}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFilter('all')}
+                      className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/[0.12] bg-[#1C2029] px-5 text-sm font-semibold text-[#F4F6F8] transition-colors hover:bg-[#262B37] active:scale-[0.98]"
+                    >
+                      {t.filterShowAllBtn}
+                    </button>
                   </div>
                 )}
 
@@ -1636,6 +1782,7 @@ export default function App() {
             categories={categories}
             activeProfile={activeProfile}
             userEmail={user.email}
+            notificationStatus={notificationStatus}
             t={t}
             onUpdateSettings={handleUpdateSettings}
             onAddCategory={handleAddCategory}
@@ -1646,6 +1793,8 @@ export default function App() {
             onResetAllData={handleResetAllData}
             onRestoreStarterHabits={handleRestoreStarterHabits}
             onOpenProfileSwitcher={() => setProfileSwitcherOpen(true)}
+            onRequestNotificationPermission={handleRequestNotificationPermission}
+            onTestAlarm={triggerTestAlarm}
             onSignOut={handleSignOut}
           />
         )}
@@ -1699,12 +1848,18 @@ export default function App() {
       <HabitFormSheet
         isOpen={sheetOpen}
         editingHabit={editingHabit}
+        focusSection={editingFocusSection}
         categories={categories}
+        notificationStatus={notificationStatus}
         lang={lang}
         t={t}
         onAddCategory={handleAddCategory}
         onUpdateCategory={handleUpdateCategory}
-        onClose={() => setSheetOpen(false)}
+        onRequestNotificationPermission={handleRequestNotificationPermission}
+        onClose={() => {
+          setSheetOpen(false);
+          setEditingFocusSection(null);
+        }}
         onSave={handleSaveHabit}
         onDelete={handleDeleteHabit}
       />
