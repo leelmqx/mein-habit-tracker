@@ -7,6 +7,7 @@ import type {
   HabitLogs,
   HabitUnit,
   NoteColorId,
+  UserProfile,
 } from '../types';
 import {
   VALID_LANGUAGE_CODES,
@@ -28,7 +29,14 @@ const STORAGE_KEYS = {
   legacyCategories: 'takt.categories.v1',
   categories: 'takt.categories.v2',
   initialized: 'takt.initialized.v1',
+  localModeActive: 'takt.localModeActive.v1',
+  localModeNoticeSeen: 'takt.localModeNoticeSeen.v1',
+  localProfiles: 'takt.localProfiles.v1',
+  localActiveProfileId: 'takt.localActiveProfileId.v1',
 } as const;
+
+const localProfileHabitsKey = (profileId: string) => `takt.localProfile.${profileId}.habits.v1`;
+const localProfileLogsKey = (profileId: string) => `takt.localProfile.${profileId}.logs.v1`;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   soundEnabled: true,
@@ -320,6 +328,229 @@ export function saveCategories(categories: HabitCategory[]): void {
     window.localStorage.setItem(STORAGE_KEYS.categories, JSON.stringify(categories));
   } catch {
     // Ignore quota errors gracefully
+  }
+}
+
+export function isLocalModeEnabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(STORAGE_KEYS.localModeActive) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setLocalModeEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (enabled) {
+      window.localStorage.setItem(STORAGE_KEYS.localModeActive, '1');
+    } else {
+      window.localStorage.removeItem(STORAGE_KEYS.localModeActive);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function hasSeenLocalModeNotice(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(STORAGE_KEYS.localModeNoticeSeen) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markLocalModeNoticeSeen(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.localModeNoticeSeen, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadLocalActiveProfileId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const val = window.localStorage.getItem(STORAGE_KEYS.localActiveProfileId);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLocalActiveProfileId(profileId: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (profileId) {
+      window.localStorage.setItem(STORAGE_KEYS.localActiveProfileId, profileId);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEYS.localActiveProfileId);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function saveLocalProfiles(profiles: UserProfile[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.localProfiles, JSON.stringify(profiles));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function saveLocalProfileHabits(profileId: string, habits: Habit[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(localProfileHabitsKey(profileId), JSON.stringify(habits));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function saveLocalProfileLogs(profileId: string, logs: HabitLogs): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(localProfileLogsKey(profileId), JSON.stringify(logs));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function deleteLocalProfileData(profileId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(localProfileHabitsKey(profileId));
+    window.localStorage.removeItem(localProfileLogsKey(profileId));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadLocalProfiles(fallbackSettings: AppSettings): UserProfile[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.localProfiles);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const clean: UserProfile[] = [];
+        const seen = new Set<string>();
+        for (const item of parsed) {
+          if (!item || typeof item !== 'object') continue;
+          const p = item as Record<string, unknown>;
+          const id = typeof p.id === 'string' && p.id.trim() ? p.id.trim().slice(0, 100) : null;
+          const name =
+            typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 32) : null;
+          if (!id || !name || seen.has(id)) continue;
+          seen.add(id);
+          const emoji =
+            typeof p.emoji === 'string' && p.emoji.trim() ? p.emoji.trim().slice(0, 16) : '⚡';
+          const color = typeof p.color === 'string' ? normalizeHexColor(p.color) : '#C4F82A';
+          const categories = sanitizeCategories(p.categories);
+          const rawS =
+            p.settings && typeof p.settings === 'object'
+              ? (p.settings as Record<string, unknown>)
+              : {};
+          const settings: AppSettings = {
+            soundEnabled:
+              typeof rawS.soundEnabled === 'boolean'
+                ? rawS.soundEnabled
+                : fallbackSettings.soundEnabled,
+            hapticsEnabled:
+              typeof rawS.hapticsEnabled === 'boolean'
+                ? rawS.hapticsEnabled
+                : fallbackSettings.hapticsEnabled,
+            language: rawS.language
+              ? sanitizeLanguage(rawS.language)
+              : fallbackSettings.language,
+          };
+          const createdAt =
+            typeof p.createdAt === 'string' && p.createdAt.trim()
+              ? p.createdAt
+              : new Date().toISOString();
+          const order =
+            typeof p.order === 'number' && Number.isFinite(p.order) && p.order >= 0
+              ? Math.round(p.order)
+              : clean.length;
+          clean.push({ id, name, emoji, color, categories, settings, createdAt, order });
+        }
+        if (clean.length > 0) {
+          clean.sort((a, b) => a.order - b.order);
+          return clean;
+        }
+      }
+    }
+
+    // First-time local-mode bootstrap: create a default profile seeded with any existing local data
+    const initial = loadInitialState();
+    const defaultProfile: UserProfile = {
+      id: 'local-default',
+      name: 'Mein Profil',
+      emoji: '⚡',
+      color: '#C4F82A',
+      categories: initial.categories,
+      settings: {
+        soundEnabled: fallbackSettings.soundEnabled,
+        hapticsEnabled: fallbackSettings.hapticsEnabled,
+        language: fallbackSettings.language,
+      },
+      createdAt: new Date().toISOString(),
+      order: 0,
+    };
+    saveLocalProfiles([defaultProfile]);
+    saveLocalProfileHabits(defaultProfile.id, initial.habits);
+    saveLocalProfileLogs(defaultProfile.id, initial.logs);
+    return [defaultProfile];
+  } catch {
+    const fallbackProfile: UserProfile = {
+      id: 'local-default',
+      name: 'Mein Profil',
+      emoji: '⚡',
+      color: '#C4F82A',
+      categories: cloneDefaultCategories(),
+      settings: { ...fallbackSettings },
+      createdAt: new Date().toISOString(),
+      order: 0,
+    };
+    return [fallbackProfile];
+  }
+}
+
+export function loadLocalProfileData(
+  profileId: string,
+  categories: HabitCategory[]
+): { habits: Habit[]; logs: HabitLogs } {
+  if (typeof window === 'undefined') {
+    return { habits: [], logs: {} };
+  }
+  try {
+    const validCategoryIds = new Set(categories.map((c) => c.id));
+    const fallbackCategoryId = categories[0]?.id ?? 'lime';
+
+    const rawHabits = window.localStorage.getItem(localProfileHabitsKey(profileId));
+    const rawLogs = window.localStorage.getItem(localProfileLogsKey(profileId));
+
+    const parsedHabits = rawHabits ? JSON.parse(rawHabits) : [];
+    const habits: Habit[] = Array.isArray(parsedHabits)
+      ? parsedHabits
+          .map((item) => sanitizeHabitItem(item, validCategoryIds, fallbackCategoryId))
+          .filter((h): h is Habit => h !== null)
+      : [];
+
+    const parsedLogs = rawLogs ? JSON.parse(rawLogs) : {};
+    const logs: HabitLogs =
+      parsedLogs && typeof parsedLogs === 'object' && !Array.isArray(parsedLogs)
+        ? (parsedLogs as HabitLogs)
+        : {};
+
+    return { habits, logs };
+  } catch {
+    return { habits: [], logs: {} };
   }
 }
 

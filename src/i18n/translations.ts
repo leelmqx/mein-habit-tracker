@@ -358,6 +358,15 @@ export interface TranslationStrings {
   toastAlarmSnoozed: (name: string) => string;
   toastNotifEnabled: string;
   toastNotifBlocked: string;
+  authLocalModeBtn: string;
+  localNoticeTitle: string;
+  localNoticeBody: string;
+  localNoticeBackupHint: string;
+  localNoticeConfirmBtn: string;
+  localModeCardTitle: string;
+  localModeCardDesc: string;
+  localModeSignInBtn: string;
+  toastLocalModeStarted: string;
 }
 
 const DE: TranslationStrings = {
@@ -616,6 +625,18 @@ const DE: TranslationStrings = {
   toastAlarmSnoozed: (n) => `Erinnerung für „${n}“ um 5 Min. verschoben`,
   toastNotifEnabled: 'Browser-Benachrichtigungen aktiviert',
   toastNotifBlocked: 'Benachrichtigungen wurden im Browser blockiert',
+  authLocalModeBtn: 'Ohne Konto nutzen',
+  localNoticeTitle: 'Lokaler Modus ohne Konto',
+  localNoticeBody:
+    'Alle Profile, Habits, Notizen, Erinnerungen und abgehakten Tage werden ausschließlich lokal in diesem Browser gespeichert. Es findet keine automatische Cloud-Synchronisierung zwischen Geräten statt.',
+  localNoticeBackupHint:
+    'Tipp: Du kannst jederzeit in den Einstellungen ein JSON-Backup exportieren oder dich später für Cloud-Sync anmelden.',
+  localNoticeConfirmBtn: 'Verstanden & lokal starten',
+  localModeCardTitle: 'Lokaler Modus',
+  localModeCardDesc:
+    'Deine Daten bleiben lokal auf diesem Gerät gespeichert. Melde dich an, wenn du geräteübergreifende Cloud-Synchronisierung möchtest.',
+  localModeSignInBtn: 'Anmelden',
+  toastLocalModeStarted: 'Lokaler Modus aktiv',
 };
 
 const EN: TranslationStrings = {
@@ -874,6 +895,18 @@ const EN: TranslationStrings = {
   toastAlarmSnoozed: (n) => `Reminder for “${n}” snoozed for 5 min`,
   toastNotifEnabled: 'Browser notifications enabled',
   toastNotifBlocked: 'Notifications are blocked in your browser',
+  authLocalModeBtn: 'Use without account',
+  localNoticeTitle: 'Local mode without account',
+  localNoticeBody:
+    'All profiles, habits, notes, reminders, and check-ins are stored locally in this browser only. There is no automatic cloud sync across devices.',
+  localNoticeBackupHint:
+    'Tip: You can export a JSON backup or sign in for cloud sync anytime in Settings.',
+  localNoticeConfirmBtn: 'Got it & start locally',
+  localModeCardTitle: 'Local Mode',
+  localModeCardDesc:
+    'Your data is stored locally on this device. Sign in anytime if you want real-time cloud sync across devices.',
+  localModeSignInBtn: 'Sign in',
+  toastLocalModeStarted: 'Local mode active',
 };
 
 const AZ: TranslationStrings = {
@@ -1132,6 +1165,18 @@ const AZ: TranslationStrings = {
   toastAlarmSnoozed: (n) => `«${n}» xatırlatması 5 dəq. təxirə salındı`,
   toastNotifEnabled: 'Brauzer bildirişləri aktiv edildi',
   toastNotifBlocked: 'Bildirişlər brauzerdə bloklanıb',
+  authLocalModeBtn: 'Hesabsız istifadə et',
+  localNoticeTitle: 'Hesabsız lokal rejim',
+  localNoticeBody:
+    'Bütün profillər, vərdişlər, qeydlər, xatırlatmalar və qeydiyyatlar yalnız bu brauzerdə lokal olaraq saxlanılır. Cihazlar arasında avtomatik bulud sinxronizasiyası olmur.',
+  localNoticeBackupHint:
+    'Məsləhət: İstənilən vaxt Ayarlarda JSON ehtiyat nüsxəsi çıxara və ya bulud sinxronizasiyası üçün daxil ola bilərsiniz.',
+  localNoticeConfirmBtn: 'Başa düşdüm, lokal başla',
+  localModeCardTitle: 'Lokal rejim',
+  localModeCardDesc:
+    'Məlumatlarınız yalnız bu cihazda saxlanılır. Bulud sinxronizasiyası üçün istənilən vaxt daxil ola bilərsiniz.',
+  localModeSignInBtn: 'Daxil ol',
+  toastLocalModeStarted: 'Lokal rejim aktivdir',
 };
 
 const RU: TranslationStrings = {
@@ -1390,6 +1435,18 @@ const RU: TranslationStrings = {
   toastAlarmSnoozed: (n) => `Напоминание «${n}» отложено на 5 мин.`,
   toastNotifEnabled: 'Уведомления браузера включены',
   toastNotifBlocked: 'Уведомления заблокированы в браузере',
+  authLocalModeBtn: 'Использовать без аккаунта',
+  localNoticeTitle: 'Локальный режим без аккаунта',
+  localNoticeBody:
+    'Все профили, привычки, заметки, напоминания и отметки сохраняются только локально в этом браузере. Автоматическая облачная синхронизация между устройствами не выполняется.',
+  localNoticeBackupHint:
+    'Совет: вы всегда можете экспортировать JSON-резервную копию или войти для облачной синхронизации в Настройках.',
+  localNoticeConfirmBtn: 'Понятно, начать локально',
+  localModeCardTitle: 'Локальный режим',
+  localModeCardDesc:
+    'Данные хранятся локально на этом устройстве. Войдите в аккаунт в любое время, чтобы включить облачную синхронизацию.',
+  localModeSignInBtn: 'Войти',
+  toastLocalModeStarted: 'Локальный режим активен',
 };
 
 const TR: TranslationStrings = {
@@ -1648,6 +1705,18 @@ const TR: TranslationStrings = {
   toastAlarmSnoozed: (n) => `“${n}” hatırlatması 5 dk ertelendi`,
   toastNotifEnabled: 'Tarayıcı bildirimleri etkinleştirildi',
   toastNotifBlocked: 'Bildirimler tarayıcıda engellendi',
+  authLocalModeBtn: 'Hesap olmadan kullan',
+  localNoticeTitle: 'Hesapsız yerel mod',
+  localNoticeBody:
+    'Tüm profiller, alışkanlıklar, notlar, hatırlatıcılar ve kayıtlar yalnızca bu tarayıcıda yerel olarak saklanır. Cihazlar arasında otomatik bulut eşitlemesi yapılmaz.',
+  localNoticeBackupHint:
+    'İpucu: Ayarlar bölümünden istediğiniz zaman JSON yedeği dışa aktarabilir veya bulut eşitlemesi için giriş yapabilirsiniz.',
+  localNoticeConfirmBtn: 'Anladım, yerel başlat',
+  localModeCardTitle: 'Yerel Mod',
+  localModeCardDesc:
+    'Verileriniz yalnızca bu cihazda yerel olarak saklanır. Bulut eşitlemesi için istediğiniz zaman giriş yapabilirsiniz.',
+  localModeSignInBtn: 'Giriş yap',
+  toastLocalModeStarted: 'Yerel mod aktif',
 };
 
 /** Helper to derive concise localized packs over EN defaults so every key is guaranteed present */

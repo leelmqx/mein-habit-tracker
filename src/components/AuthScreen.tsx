@@ -1,16 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
 } from 'firebase/auth';
-import { AlertCircle, Check, Loader2, Lock, Mail } from 'lucide-react';
+import { AlertCircle, Check, Loader2, Lock, Mail, Smartphone, X } from 'lucide-react';
 import { auth, googleProvider, isFirebaseConfigured } from '../firebase';
 import type { TranslationStrings } from '../i18n/translations';
+import { hasSeenLocalModeNotice, markLocalModeNoticeSeen } from '../utils/storage';
 
 interface AuthScreenProps {
   t: TranslationStrings;
+  onStartLocalMode: () => void;
 }
 
 type AuthMode = 'signin' | 'signup';
@@ -44,7 +46,7 @@ function mapAuthError(err: unknown, t: TranslationStrings): string {
   }
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ t }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({ t, onStartLocalMode }) => {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -52,6 +54,32 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ t }) => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [showLocalNotice, setShowLocalNotice] = useState(false);
+
+  useEffect(() => {
+    if (!showLocalNotice) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowLocalNotice(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showLocalNotice]);
+
+  const handleLocalModeClick = () => {
+    if (hasSeenLocalModeNotice()) {
+      onStartLocalMode();
+    } else {
+      setShowLocalNotice(true);
+    }
+  };
+
+  const handleConfirmLocalNotice = () => {
+    markLocalModeNoticeSeen();
+    setShowLocalNotice(false);
+    onStartLocalMode();
+  };
 
   const handleGoogleSignIn = async () => {
     if (!auth) {
@@ -327,8 +355,85 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ t }) => {
               <span>{mode === 'signin' ? t.authSignInBtn : t.authSignUpBtn}</span>
             </button>
           </form>
+
+          {/* Always-visible Local Mode Button directly below Email Login */}
+          <div className="mt-4 border-t border-white/[0.08] pt-4">
+            <button
+              type="button"
+              onClick={handleLocalModeClick}
+              className="flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-xl border border-white/[0.14] bg-[#1C2029] px-5 text-sm font-semibold text-[#F4F6F8] transition-colors hover:border-[#C4F82A]/50 hover:bg-[#252B37] active:scale-[0.98]"
+            >
+              <Smartphone className="h-4 w-4 shrink-0 text-[#C4F82A]" aria-hidden="true" />
+              <span>{t.authLocalModeBtn}</span>
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* One-Time Local Mode Notice Dialog */}
+      {showLocalNotice && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="local-mode-notice-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          onClick={() => setShowLocalNotice(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-white/[0.12] bg-[#14171D] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#C4F82A]/14 text-[#C4F82A]"
+                  aria-hidden="true"
+                >
+                  <Smartphone className="h-5 w-5" />
+                </span>
+                <h2
+                  id="local-mode-notice-title"
+                  className="text-lg font-bold tracking-tight text-[#F4F6F8]"
+                >
+                  {t.localNoticeTitle}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLocalNotice(false)}
+                aria-label={t.close}
+                className="-mr-1.5 -mt-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#98A2B3] transition-colors hover:bg-white/[0.06] hover:text-[#F4F6F8]"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="mt-4 text-sm leading-relaxed text-[#D0D5DD]">
+              {t.localNoticeBody}
+            </p>
+            <p className="mt-3 rounded-xl border border-white/[0.08] bg-[#0B0D10]/70 px-3.5 py-2.5 text-xs leading-relaxed text-[#98A2B3]">
+              {t.localNoticeBackupHint}
+            </p>
+
+            <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setShowLocalNotice(false)}
+                className="min-h-[48px] rounded-xl border border-white/[0.12] bg-[#1C2029] px-4 text-sm font-semibold text-[#D0D5DD] transition-colors hover:bg-[#252B37] hover:text-[#F4F6F8] active:scale-[0.98]"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmLocalNotice}
+                className="min-h-[48px] rounded-xl bg-[#C4F82A] px-4 text-sm font-semibold text-[#0B0D10] transition-transform hover:brightness-105 active:scale-[0.98]"
+              >
+                {t.localNoticeConfirmBtn}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, LogOut, Pencil, Plus } from 'lucide-react';
+import { AlertCircle, LogIn, LogOut, Pencil, Plus } from 'lucide-react';
 import type { TranslationStrings } from '../i18n/translations';
 import type { UserProfile } from '../types';
 
@@ -8,6 +8,7 @@ interface ProfileSelectorScreenProps {
   profilesLoaded: boolean;
   userEmail: string | null;
   cloudError: string | null;
+  isLocalMode?: boolean;
   t: TranslationStrings;
   onSelectProfile: (profileId: string) => void;
   onCreateProfile: () => void;
@@ -20,6 +21,7 @@ export const ProfileSelectorScreen: React.FC<ProfileSelectorScreenProps> = ({
   profilesLoaded,
   userEmail,
   cloudError,
+  isLocalMode = false,
   t,
   onSelectProfile,
   onCreateProfile,
@@ -56,10 +58,23 @@ export const ProfileSelectorScreen: React.FC<ProfileSelectorScreenProps> = ({
           <button
             type="button"
             onClick={onSignOut}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.1] bg-[#14171D] px-3.5 text-xs font-semibold text-[#D0D5DD] transition-colors hover:border-[#FB7185]/40 hover:text-[#FB7185] whitespace-nowrap shrink-0"
+            className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.1] bg-[#14171D] px-3.5 text-xs font-semibold text-[#D0D5DD] transition-colors whitespace-nowrap shrink-0 ${
+              isLocalMode
+                ? 'hover:border-[#C4F82A]/45 hover:text-[#C4F82A]'
+                : 'hover:border-[#FB7185]/40 hover:text-[#FB7185]'
+            }`}
           >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>{t.signOutBtn}</span>
+            {isLocalMode ? (
+              <>
+                <LogIn className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
+                <span>{t.localModeSignInBtn}</span>
+              </>
+            ) : (
+              <>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>{t.signOutBtn}</span>
+              </>
+            )}
           </button>
         </div>
       </header>

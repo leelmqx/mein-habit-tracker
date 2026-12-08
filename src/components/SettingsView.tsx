@@ -9,10 +9,12 @@ import {
   Cloud,
   Download,
   Globe,
+  LogIn,
   LogOut,
   Pipette,
   Plus,
   RotateCcw,
+  Smartphone,
   Trash2,
   Upload,
   Volume2,
@@ -52,6 +54,7 @@ interface SettingsViewProps {
   categories: HabitCategory[];
   activeProfile: UserProfile;
   userEmail: string | null;
+  isLocalMode: boolean;
   notificationStatus: NotificationStatus;
   t: TranslationStrings;
   onUpdateSettings: (next: AppSettings) => void;
@@ -75,6 +78,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   categories,
   activeProfile,
   userEmail,
+  isLocalMode,
   notificationStatus,
   t,
   onUpdateSettings,
@@ -203,15 +207,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </span>
               <div className="min-w-0">
                 <h2 className="text-base font-semibold text-[#F4F6F8]">
-                  {t.accountCardTitle}
+                  {isLocalMode ? t.localModeCardTitle : t.accountCardTitle}
                 </h2>
-                <p className="mt-0.5 text-sm text-[#98A2B3]">{t.accountCardDesc}</p>
+                <p className="mt-0.5 text-sm text-[#98A2B3]">
+                  {isLocalMode ? t.localModeCardDesc : t.accountCardDesc}
+                </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#D0D5DD]">
                   <span>
                     {t.activeProfileLabel}:{' '}
                     <span className="font-semibold text-[#F4F6F8]">{activeProfile.name}</span>
                   </span>
-                  {userEmail && (
+                  {!isLocalMode && userEmail && (
                     <>
                       <span aria-hidden="true">·</span>
                       <span className="truncate text-[#98A2B3]">{userEmail}</span>
@@ -227,17 +233,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={onOpenProfileSwitcher}
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-[#1C2029] px-4 text-sm font-semibold text-[#F4F6F8] transition-colors hover:border-[#C4F82A]/45 hover:text-[#C4F82A] active:scale-[0.98] whitespace-nowrap"
               >
-                <Cloud className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
+                {isLocalMode ? (
+                  <Smartphone className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
+                ) : (
+                  <Cloud className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
+                )}
                 <span>{t.switchProfileBtn}</span>
               </button>
 
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-[#1C2029] px-4 text-sm font-semibold text-[#F4F6F8] transition-colors hover:border-[#FB7185]/40 hover:text-[#FB7185] active:scale-[0.98] whitespace-nowrap"
+                className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors active:scale-[0.98] whitespace-nowrap ${
+                  isLocalMode
+                    ? 'border-[#C4F82A] bg-[#C4F82A] text-[#0B0D10] hover:brightness-105'
+                    : 'border-white/[0.14] bg-[#1C2029] text-[#F4F6F8] hover:border-[#FB7185]/40 hover:text-[#FB7185]'
+                }`}
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>{t.signOutBtn}</span>
+                {isLocalMode ? (
+                  <>
+                    <LogIn className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.localModeSignInBtn}</span>
+                  </>
+                ) : (
+                  <>
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.signOutBtn}</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

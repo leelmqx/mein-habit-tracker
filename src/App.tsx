@@ -73,16 +73,28 @@ import {
 } from './utils/habits';
 import {
   createStarterHabits,
+  deleteLocalProfileData,
+  isLocalModeEnabled,
   loadInitialState,
+  loadLocalActiveProfileId,
+  loadLocalProfileData,
+  loadLocalProfiles,
+  saveLocalActiveProfileId,
+  saveLocalProfileHabits,
+  saveLocalProfileLogs,
+  saveLocalProfiles,
   saveSettings,
+  setLocalModeEnabled,
 } from './utils/storage';
 
 export default function App() {
   const initialLocalState = useMemo(() => loadInitialState(), []);
 
-  // Firebase Auth & Multi-Profile state
+  // Firebase Auth, Local Mode & Multi-Profile state
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(() => !isFirebaseConfigured || !auth);
+  const [isLocalMode, setIsLocalMode] = useState<boolean>(() => isLocalModeEnabled());
+  const [localLoadedProfileId, setLocalLoadedProfileId] = useState<string | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
 
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
@@ -188,18 +200,30 @@ export default function App() {
       setUser(firebaseUser);
       setAuthReady(true);
       setCloudError(null);
-      setActiveProfileId(null);
       setProfileSwitcherOpen(false);
       setProfileModalOpen(false);
-      setHabits([]);
-      setLogs({});
-      setCategories(DEFAULT_CATEGORIES.map((c) => ({ ...c })));
       setCategoryFilter('all');
       setActiveTab('today');
-      if (!firebaseUser) {
-        setProfiles([]);
-        setProfilesLoaded(false);
+
+      if (firebaseUser) {
+        // Signed-in Firebase account always takes precedence over local mode
+        setLocalModeEnabled(false);
+        setIsLocalMode(false);
+        setLocalLoadedProfileId(null);
+        setActiveProfileId(null);
+        setHabits([]);
+        setLogs({});
+        setCategories(DEFAULT_CATEGORIES.map((c) => ({ ...c })));
+      } else {
         migrationCheckedUidRef.current = null;
+        if (!isLocalModeEnabled()) {
+          setActiveProfileId(null);
+          setHabits([]);
+          setLogs({});
+          setCategories(DEFAULT_CATEGORIES.map((c) => ({ ...c })));
+          setProfiles([]);
+          setProfilesLoaded(false);
+        }
       }
     });
     return unsubscribe;
@@ -261,12 +285,33 @@ export default function App() {
     }
   }, [activeProfileId, profiles, profilesLoaded]);
 
-  // 2) Subscribe strictly to the active profile's isolated habits & logs subcollections:
+  // 1b) Local Mode: load local profiles from localStorage when using app without account
+  useEffect(() => {
+    if (!authReady || uid || !isLocalMode) return;
+    const localProfiles = loadLocalProfiles(settingsRef.current);
+    setCloudError(null);
+    setProfiles(localProfiles);
+    setProfilesLoaded(true);
+
+    const savedId = loadLocalActiveProfileId();
+    const resolvedId =
+      savedId && localProfiles.some((p) => p.id === savedId)
+        ? savedId
+        : localProfiles[0]?.id ?? null;
+    setActiveProfileId(resolvedId);
+    if (resolvedId) {
+      saveLocalActiveProfileId(resolvedId);
+    }
+  }, [authReady, isLocalMode, uid]);
+
+  // 2) Subscribe strictly to the active profile's isolated habits & logs subcollections (Cloud Mode):
   //    users/{uid}/profiles/{profileId}/habits & .../logs
   useEffect(() => {
     if (!authReady || !uid || !activeProfileId) {
-      setHabits([]);
-      setLogs({});
+      if (!isLocalMode) {
+        setHabits([]);
+        setLogs({});
+      }
       return;
     }
 
@@ -293,21 +338,69 @@ export default function App() {
         profileDebounceRef.current = null;
       }
     };
-  }, [authReady, uid, activeProfileId]);
+  }, [authReady, isLocalMode, uid, activeProfileId]);
+
+  // 2b) Local Mode: load active profile's habits & logs from localStorage
+  useEffect(() => {
+    if (!authReady || uid || !isLocalMode) {
+      setLocalLoadedProfileId(null);
+      return;
+    }
+    if (!activeProfileId || !activeProfile) {
+      setLocalLoadedProfileId(null);
+      setHabits([]);
+      setLogs({});
+      return;
+    }
+    if (localLoadedProfileId === activeProfileId) {
+      return;
+    }
+
+    const { habits: localHabits, logs: localLogs } = loadLocalProfileData(
+      activeProfileId,
+      activeProfile.categories
+    );
+    setHabits(localHabits);
+    setLogs(localLogs);
+    setLocalLoadedProfileId(activeProfileId);
+    saveLocalActiveProfileId(activeProfileId);
+  }, [authReady, isLocalMode, uid, activeProfileId, activeProfile, localLoadedProfileId]);
+
+  // 2c) Local Mode: persist habits & logs automatically whenever they change
+  useEffect(() => {
+    if (!isLocalMode || uid || !activeProfileId || localLoadedProfileId !== activeProfileId) {
+      return;
+    }
+    saveLocalProfileHabits(activeProfileId, habits);
+  }, [habits, isLocalMode, uid, activeProfileId, localLoadedProfileId]);
+
+  useEffect(() => {
+    if (!isLocalMode || uid || !activeProfileId || localLoadedProfileId !== activeProfileId) {
+      return;
+    }
+    saveLocalProfileLogs(activeProfileId, logs);
+  }, [logs, isLocalMode, uid, activeProfileId, localLoadedProfileId]);
 
   const scheduleProfileCloudSync = useCallback(
     (nextCategories: HabitCategory[], nextSettings: AppSettings, immediate = false) => {
       const currentProfile = activeProfileRef.current;
-      if (!uid || !currentProfile) return;
+      if ((!uid && !isLocalMode) || !currentProfile) return;
       const updatedProfile: UserProfile = {
         ...currentProfile,
         categories: nextCategories,
         settings: nextSettings,
       };
-      setProfiles((prev) =>
-        prev.map((p) => (p.id === updatedProfile.id ? updatedProfile : p))
+      const nextProfiles = profilesRef.current.map((p) =>
+        p.id === updatedProfile.id ? updatedProfile : p
       );
+      setProfiles(nextProfiles);
 
+      if (!uid && isLocalMode) {
+        saveLocalProfiles(nextProfiles);
+        return;
+      }
+
+      if (!uid) return;
       if (profileDebounceRef.current) {
         window.clearTimeout(profileDebounceRef.current);
         profileDebounceRef.current = null;
@@ -327,7 +420,7 @@ export default function App() {
         }, 650);
       }
     },
-    [uid]
+    [isLocalMode, uid]
   );
 
   const handleUpdateSettings = useCallback(
@@ -755,12 +848,14 @@ export default function App() {
           prevHabitIds,
           prevLogDateKeys
         );
+      } else if (isLocalMode && currentProfile) {
+        scheduleProfileCloudSync(nextCategories, payload.settings, true);
       }
 
       const nextT = getTranslations(payload.settings.language);
       showToast(nextT.backupImportedMsg(payload.habits.length));
     },
-    [showToast, uid]
+    [isLocalMode, scheduleProfileCloudSync, showToast, uid]
   );
 
   const handleResetAllData = useCallback(() => {
@@ -827,7 +922,7 @@ export default function App() {
 
   const handleSaveProfile = useCallback(
     (values: ProfileFormValues, existingId?: string) => {
-      if (!uid) return;
+      if (!uid && !isLocalMode) return;
       if (existingId) {
         const existing = profilesRef.current.find((p) => p.id === existingId);
         if (!existing) return;
@@ -837,8 +932,13 @@ export default function App() {
           emoji: values.emoji,
           color: values.color,
         };
-        setProfiles((prev) => prev.map((p) => (p.id === existingId ? updated : p)));
-        void saveUserProfileToCloud(uid, updated);
+        const nextProfiles = profilesRef.current.map((p) => (p.id === existingId ? updated : p));
+        setProfiles(nextProfiles);
+        if (uid) {
+          void saveUserProfileToCloud(uid, updated);
+        } else if (isLocalMode) {
+          saveLocalProfiles(nextProfiles);
+        }
         showToast(t.toastProfileUpdated(updated.name));
       } else {
         const created: UserProfile = {
@@ -857,8 +957,13 @@ export default function App() {
               ? Math.max(...profilesRef.current.map((p) => p.order)) + 1
               : 0,
         };
-        setProfiles((prev) => [...prev, created]);
-        void saveUserProfileToCloud(uid, created);
+        const nextProfiles = [...profilesRef.current, created];
+        setProfiles(nextProfiles);
+        if (uid) {
+          void saveUserProfileToCloud(uid, created);
+        } else if (isLocalMode) {
+          saveLocalProfiles(nextProfiles);
+        }
         showToast(t.toastProfileCreated(created.name));
         // If user created a profile from the quick switcher while inside an active profile, switch right into it
         if (activeProfileId) {
@@ -872,28 +977,38 @@ export default function App() {
         }
       }
     },
-    [activeProfileId, reset, showToast, t, timers, uid]
+    [activeProfileId, isLocalMode, reset, showToast, t, timers, uid]
   );
 
   const handleDeleteProfile = useCallback(
     (profileId: string) => {
-      if (!uid) return;
+      if (!uid && !isLocalMode) return;
       const target = profilesRef.current.find((p) => p.id === profileId);
       if (activeProfileId === profileId) {
         for (const id of Object.keys(timers)) {
           reset(id);
         }
         setActiveProfileId(null);
+        setLocalLoadedProfileId(null);
         setHabits([]);
         setLogs({});
+        if (!uid && isLocalMode) {
+          saveLocalActiveProfileId(null);
+        }
       }
-      setProfiles((prev) => prev.filter((p) => p.id !== profileId));
-      void deleteUserProfileFromCloud(uid, profileId);
+      const nextProfiles = profilesRef.current.filter((p) => p.id !== profileId);
+      setProfiles(nextProfiles);
+      if (uid) {
+        void deleteUserProfileFromCloud(uid, profileId);
+      } else if (isLocalMode) {
+        saveLocalProfiles(nextProfiles);
+        deleteLocalProfileData(profileId);
+      }
       if (target) {
         showToast(t.toastProfileDeleted(target.name));
       }
     },
-    [activeProfileId, reset, showToast, t, timers, uid]
+    [activeProfileId, isLocalMode, reset, showToast, t, timers, uid]
   );
 
   const openCreateProfileModal = useCallback(() => {
@@ -906,14 +1021,34 @@ export default function App() {
     setProfileModalOpen(true);
   }, []);
 
+  const handleStartLocalMode = useCallback(() => {
+    setLocalModeEnabled(true);
+    setIsLocalMode(true);
+    setCloudError(null);
+    showToast(t.toastLocalModeStarted);
+  }, [showToast, t]);
+
   const handleSignOut = useCallback(() => {
     for (const id of Object.keys(timers)) {
       reset(id);
     }
+    if (!uid && isLocalMode) {
+      setLocalModeEnabled(false);
+      setIsLocalMode(false);
+      setLocalLoadedProfileId(null);
+      setActiveProfileId(null);
+      setProfileSwitcherOpen(false);
+      setProfileModalOpen(false);
+      setProfiles([]);
+      setProfilesLoaded(false);
+      setHabits([]);
+      setLogs({});
+      return;
+    }
     if (auth) {
       void signOut(auth);
     }
-  }, [reset, timers]);
+  }, [isLocalMode, reset, timers, uid]);
 
   const openCreateSheet = () => {
     setEditingHabit(null);
@@ -1033,8 +1168,10 @@ export default function App() {
     );
   }
 
-  if (!user) {
-    return <AuthScreen t={t} />;
+  const isRunningLocalOnly = isLocalMode && !user;
+
+  if (!user && !isLocalMode) {
+    return <AuthScreen t={t} onStartLocalMode={handleStartLocalMode} />;
   }
 
   // Netflix-style Profile Selector shown right after login (and whenever switching via overview)
@@ -1044,8 +1181,9 @@ export default function App() {
         <ProfileSelectorScreen
           profiles={profiles}
           profilesLoaded={profilesLoaded}
-          userEmail={user.email}
+          userEmail={user?.email ?? null}
           cloudError={cloudError}
+          isLocalMode={isRunningLocalOnly}
           t={t}
           onSelectProfile={handleSelectProfile}
           onCreateProfile={openCreateProfileModal}
@@ -1781,7 +1919,8 @@ export default function App() {
             settings={settings}
             categories={categories}
             activeProfile={activeProfile}
-            userEmail={user.email}
+            userEmail={user?.email ?? null}
+            isLocalMode={isRunningLocalOnly}
             notificationStatus={notificationStatus}
             t={t}
             onUpdateSettings={handleUpdateSettings}
@@ -1880,6 +2019,9 @@ export default function App() {
             reset(id);
           }
           setActiveProfileId(null);
+          if (isRunningLocalOnly) {
+            saveLocalActiveProfileId(null);
+          }
         }}
       />
 
