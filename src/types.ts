@@ -12,6 +12,17 @@ export interface HabitCategory {
   color: string; // #RRGGBB hex
 }
 
+export interface UserProfile {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string; // #RRGGBB hex
+  categories: HabitCategory[];
+  settings: AppSettings;
+  createdAt: string; // ISO string
+  order: number;
+}
+
 export interface Habit {
   id: string;
   name: string;

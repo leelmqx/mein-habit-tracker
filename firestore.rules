@@ -1,0 +1,119 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidDateKey(value) {
+      return value is string && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidHexColor(value) {
+      return value is string && value.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    function isValidSettings(s) {
+      return s is map
+        && s.keys().hasOnly(['soundEnabled', 'hapticsEnabled', 'language'])
+        && s.soundEnabled is bool
+        && s.hapticsEnabled is bool
+        && s.language is string && s.language.size() >= 2 && s.language.size() <= 5;
+    }
+
+    function isValidUserProfile(profileId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'id', 'name', 'emoji', 'color', 'categories', 'settings',
+          'createdAt', 'order', 'updatedAt'
+        ])
+        && d.id is string && d.id == profileId && d.id.size() >= 1 && d.id.size() <= 100
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 32
+        && d.emoji is string && d.emoji.size() >= 1 && d.emoji.size() <= 16
+        && isValidHexColor(d.color)
+        && d.categories is list && d.categories.size() >= 1 && d.categories.size() <= 50
+        && isValidSettings(d.settings)
+        && d.createdAt is string && d.createdAt.size() >= 1 && d.createdAt.size() <= 64
+        && d.order is int && d.order >= 0 && d.order <= 1000
+        && d.updatedAt is string && d.updatedAt.size() >= 1 && d.updatedAt.size() <= 64;
+    }
+
+    function isValidHabit(habitId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'id', 'name', 'unit', 'dailyGoal', 'blockCount',
+          'accent', 'frequency', 'weekdays', 'createdAt', 'order', 'updatedAt'
+        ])
+        && d.id is string && d.id == habitId && d.id.size() >= 1 && d.id.size() <= 100
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+        && d.unit in ['reps', 'minutes']
+        && d.dailyGoal is int && d.dailyGoal >= 1 && d.dailyGoal <= 10000
+        && d.blockCount is int && d.blockCount >= 1 && d.blockCount <= 20 && d.blockCount <= d.dailyGoal
+        && d.accent is string && d.accent.size() >= 1 && d.accent.size() <= 64
+        && d.frequency in ['daily', 'weekly', 'biweekly', 'monthly']
+        && d.weekdays is list && d.weekdays.size() >= 1 && d.weekdays.size() <= 7
+        && isValidDateKey(d.createdAt)
+        && d.order is int && d.order >= 0 && d.order <= 10000
+        && d.updatedAt is string && d.updatedAt.size() >= 1 && d.updatedAt.size() <= 64;
+    }
+
+    function isValidLogDoc(dateKey) {
+      let d = request.resource.data;
+      return isValidDateKey(dateKey)
+        && d.keys().hasOnly(['dateKey', 'entries', 'updatedAt'])
+        && d.dateKey is string && d.dateKey == dateKey
+        && d.entries is map && d.entries.size() <= 200
+        && d.updatedAt is string && d.updatedAt.size() >= 1 && d.updatedAt.size() <= 64;
+    }
+
+    // ===============================================================
+    // User-Scoped Multi-Profile Collections
+    //   users/{uid}/profiles/{profileId}
+    //   users/{uid}/profiles/{profileId}/habits/{habitId}
+    //   users/{uid}/profiles/{profileId}/logs/{dateKey}
+    // ===============================================================
+    match /users/{uid} {
+      match /profiles/{profileId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserProfile(profileId);
+        allow delete: if isOwner(uid);
+
+        match /habits/{habitId} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid) && isValidHabit(habitId);
+          allow delete: if isOwner(uid);
+        }
+
+        match /logs/{dateKey} {
+          allow read: if isOwner(uid);
+          allow create, update: if isOwner(uid) && isValidLogDoc(dateKey);
+          allow delete: if isOwner(uid);
+        }
+      }
+
+      // Allow owner to read & clean up legacy top-level docs during one-time migration
+      match /habits/{habitId} {
+        allow read, delete: if isOwner(uid);
+      }
+      match /logs/{dateKey} {
+        allow read, delete: if isOwner(uid);
+      }
+      match /meta/{metaId} {
+        allow read, delete: if isOwner(uid);
+      }
+    }
+
+    // Deny all other access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
+  AlertCircle,
   BarChart3,
   Calendar,
   Check,
@@ -13,14 +15,31 @@ import {
   Timer,
   X,
 } from 'lucide-react';
+import { AuthScreen } from './components/AuthScreen';
 import { HabitCard } from './components/HabitCard';
 import { HabitFormSheet, type HabitFormValues } from './components/HabitFormSheet';
 import { HistoryView } from './components/HistoryView';
 import { MonthCalendar } from './components/MonthCalendar';
+import { ProfileFormModal, type ProfileFormValues } from './components/ProfileFormModal';
+import { ProfileSelectorScreen } from './components/ProfileSelectorScreen';
+import { ProfileSwitcherSheet } from './components/ProfileSwitcherSheet';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsView } from './components/SettingsView';
+import { auth, isFirebaseConfigured } from './firebase';
 import { useHabitTimers } from './hooks/useHabitTimers';
 import { getTranslations, isRtlLanguage } from './i18n/translations';
+import {
+  deleteHabitFromCloud,
+  deleteUserProfileFromCloud,
+  migrateLegacyUserDataToProfile,
+  replaceAllProfileCloudData,
+  saveHabitBlockStatesToCloud,
+  saveHabitsBatchToCloud,
+  saveHabitToCloud,
+  saveUserProfileToCloud,
+  subscribeProfileCloudData,
+  subscribeUserProfiles,
+} from './services/firestoreSync';
 import type {
   AppSettings,
   AppTab,
@@ -28,6 +47,7 @@ import type {
   Habit,
   HabitCategory,
   HabitLogs,
+  UserProfile,
 } from './types';
 import { playTimerCompleteChime, triggerHaptic } from './utils/audio';
 import {
@@ -52,24 +72,71 @@ import {
 import {
   createStarterHabits,
   loadInitialState,
-  saveCategories,
-  saveHabits,
-  saveLogs,
   saveSettings,
 } from './utils/storage';
 
 export default function App() {
-  const initialState = useMemo(() => loadInitialState(), []);
+  const initialLocalState = useMemo(() => loadInitialState(), []);
 
-  const [habits, setHabits] = useState<Habit[]>(initialState.habits);
-  const [logs, setLogs] = useState<HabitLogs>(initialState.logs);
-  const [settings, setSettings] = useState<AppSettings>(initialState.settings);
-  const [categories, setCategories] = useState<HabitCategory[]>(initialState.categories);
+  // Firebase Auth & Multi-Profile state
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(() => !isFirebaseConfigured || !auth);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+
+  const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  const [profilesLoaded, setProfilesLoaded] = useState<boolean>(false);
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+
+  // Profile modals & switcher state
+  const [profileSwitcherOpen, setProfileSwitcherOpen] = useState<boolean>(false);
+  const [profileModalOpen, setProfileModalOpen] = useState<boolean>(false);
+  const [editingProfile, setEditingProfile] = useState<UserProfile | null>(null);
+
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [logs, setLogs] = useState<HabitLogs>({});
+  const [settings, setSettings] = useState<AppSettings>(initialLocalState.settings);
+  const [categories, setCategories] = useState<HabitCategory[]>(
+    () => DEFAULT_CATEGORIES.map((c) => ({ ...c }))
+  );
   const [activeTab, setActiveTab] = useState<AppTab>('today');
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayKey());
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [showOtherHabits, setShowOtherHabits] = useState<boolean>(false);
+
+  const activeProfile = useMemo(
+    () => profiles.find((p) => p.id === activeProfileId) ?? null,
+    [profiles, activeProfileId]
+  );
+
+  // Refs for latest state in debounced / async Firestore writes
+  const habitsRef = useRef<Habit[]>(habits);
+  const logsRef = useRef<HabitLogs>(logs);
+  const settingsRef = useRef<AppSettings>(settings);
+  const categoriesRef = useRef<HabitCategory[]>(categories);
+  const profilesRef = useRef<UserProfile[]>(profiles);
+  const activeProfileRef = useRef<UserProfile | null>(activeProfile);
+  const profileDebounceRef = useRef<number | null>(null);
+  const migrationCheckedUidRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    habitsRef.current = habits;
+  }, [habits]);
+  useEffect(() => {
+    logsRef.current = logs;
+  }, [logs]);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+  useEffect(() => {
+    categoriesRef.current = categories;
+  }, [categories]);
+  useEffect(() => {
+    profilesRef.current = profiles;
+  }, [profiles]);
+  useEffect(() => {
+    activeProfileRef.current = activeProfile;
+  }, [activeProfile]);
 
   // Inline category heading rename + recolor state
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
@@ -103,54 +170,204 @@ export default function App() {
     document.documentElement.dir = isRtlLanguage(lang) ? 'rtl' : 'ltr';
   }, [lang]);
 
-  // Persist to localStorage on changes
-  useEffect(() => {
-    saveHabits(habits);
-  }, [habits]);
-
-  useEffect(() => {
-    saveLogs(logs);
-  }, [logs]);
-
+  // Keep UI preference (language/audio) cached locally so Login & Profile Picker use chosen language
   useEffect(() => {
     saveSettings(settings);
   }, [settings]);
 
+  // Subscribe to Firebase Auth state
   useEffect(() => {
-    saveCategories(categories);
-  }, [categories]);
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthReady(true);
+      setCloudError(null);
+      setActiveProfileId(null);
+      setProfileSwitcherOpen(false);
+      setProfileModalOpen(false);
+      setHabits([]);
+      setLogs({});
+      setCategories(DEFAULT_CATEGORIES.map((c) => ({ ...c })));
+      setCategoryFilter('all');
+      setActiveTab('today');
+      if (!firebaseUser) {
+        setProfiles([]);
+        setProfilesLoaded(false);
+        migrationCheckedUidRef.current = null;
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  const uid = user?.uid ?? null;
+
+  // 1) Subscribe to account-level profiles list: users/{uid}/profiles
+  useEffect(() => {
+    if (!authReady || !uid) return;
+    setProfilesLoaded(false);
+
+    const unsubscribe = subscribeUserProfiles(uid, {
+      onProfiles: (cloudProfiles, { fromCache }) => {
+        setCloudError(null);
+        setProfiles(cloudProfiles);
+        setProfilesLoaded(true);
+
+        // If the server confirms no profiles exist yet, migrate any legacy pre-profile cloud data once
+        if (
+          cloudProfiles.length === 0 &&
+          !fromCache &&
+          migrationCheckedUidRef.current !== uid
+        ) {
+          migrationCheckedUidRef.current = uid;
+          const fallbackName =
+            user?.displayName?.trim().split(/\s+/)[0] ||
+            user?.email?.split('@')[0] ||
+            'Mein Profil';
+          void migrateLegacyUserDataToProfile(uid, fallbackName, settingsRef.current);
+        }
+      },
+      onError: (error) => {
+        setProfilesLoaded(true);
+        if (error.code === 'permission-denied') {
+          setCloudError('permission-denied');
+        }
+      },
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [authReady, uid, user?.displayName, user?.email]);
+
+  // Keep local categories/settings synchronized with the currently selected profile
+  useEffect(() => {
+    if (!activeProfile) return;
+    setCategories(activeProfile.categories);
+    setSettings(activeProfile.settings);
+  }, [activeProfile]);
+
+  // If the active profile was deleted from another device, return to the Profile Selector
+  useEffect(() => {
+    if (profilesLoaded && activeProfileId && !profiles.some((p) => p.id === activeProfileId)) {
+      setActiveProfileId(null);
+      setHabits([]);
+      setLogs({});
+    }
+  }, [activeProfileId, profiles, profilesLoaded]);
+
+  // 2) Subscribe strictly to the active profile's isolated habits & logs subcollections:
+  //    users/{uid}/profiles/{profileId}/habits & .../logs
+  useEffect(() => {
+    if (!authReady || !uid || !activeProfileId) {
+      setHabits([]);
+      setLogs({});
+      return;
+    }
+
+    const unsubscribe = subscribeProfileCloudData(uid, activeProfileId, {
+      onHabits: (cloudHabits) => {
+        setCloudError(null);
+        setHabits(cloudHabits);
+      },
+      onLogs: (cloudLogs) => {
+        setCloudError(null);
+        setLogs(cloudLogs);
+      },
+      onError: (error) => {
+        if (error.code === 'permission-denied') {
+          setCloudError('permission-denied');
+        }
+      },
+    });
+
+    return () => {
+      unsubscribe();
+      if (profileDebounceRef.current) {
+        window.clearTimeout(profileDebounceRef.current);
+        profileDebounceRef.current = null;
+      }
+    };
+  }, [authReady, uid, activeProfileId]);
+
+  const scheduleProfileCloudSync = useCallback(
+    (nextCategories: HabitCategory[], nextSettings: AppSettings, immediate = false) => {
+      const currentProfile = activeProfileRef.current;
+      if (!uid || !currentProfile) return;
+      const updatedProfile: UserProfile = {
+        ...currentProfile,
+        categories: nextCategories,
+        settings: nextSettings,
+      };
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === updatedProfile.id ? updatedProfile : p))
+      );
+
+      if (profileDebounceRef.current) {
+        window.clearTimeout(profileDebounceRef.current);
+        profileDebounceRef.current = null;
+      }
+      if (immediate) {
+        void saveUserProfileToCloud(uid, updatedProfile);
+      } else {
+        profileDebounceRef.current = window.setTimeout(() => {
+          profileDebounceRef.current = null;
+          const latest = activeProfileRef.current;
+          if (!latest || latest.id !== updatedProfile.id) return;
+          void saveUserProfileToCloud(uid, {
+            ...latest,
+            categories: categoriesRef.current,
+            settings: settingsRef.current,
+          });
+        }, 650);
+      }
+    },
+    [uid]
+  );
+
+  const handleUpdateSettings = useCallback(
+    (nextSettings: AppSettings) => {
+      setSettings(nextSettings);
+      scheduleProfileCloudSync(categoriesRef.current, nextSettings, true);
+    },
+    [scheduleProfileCloudSync]
+  );
 
   // Complete next open block automatically when a minutes-habit timer ends
   const handleTimerComplete = useCallback(
     (habitId: string) => {
-      const targetHabit = habits.find((h) => h.id === habitId);
+      const targetHabit = habitsRef.current.find((h) => h.id === habitId);
       if (!targetHabit) return;
 
-      if (settings.soundEnabled) {
+      if (settingsRef.current.soundEnabled) {
         playTimerCompleteChime();
       }
-      triggerHaptic([120, 60, 180], settings.hapticsEnabled);
+      triggerHaptic([120, 60, 180], settingsRef.current.hapticsEnabled);
 
-      setLogs((prev) => {
-        const currentStates = getBlockStates(targetHabit, prev, selectedDate);
-        const nextOpenIndex = currentStates.findIndex((done) => !done);
-        if (nextOpenIndex === -1) return prev;
+      const currentStates = getBlockStates(targetHabit, logsRef.current, selectedDate);
+      const nextOpenIndex = currentStates.findIndex((done) => !done);
+      if (nextOpenIndex === -1) return;
 
-        const updatedStates = [...currentStates];
-        updatedStates[nextOpenIndex] = true;
+      const updatedStates = [...currentStates];
+      updatedStates[nextOpenIndex] = true;
 
-        return {
-          ...prev,
-          [selectedDate]: {
-            ...(prev[selectedDate] ?? {}),
-            [habitId]: updatedStates,
-          },
-        };
-      });
+      setLogs((prev) => ({
+        ...prev,
+        [selectedDate]: {
+          ...(prev[selectedDate] ?? {}),
+          [habitId]: updatedStates,
+        },
+      }));
+
+      if (uid && activeProfileId) {
+        void saveHabitBlockStatesToCloud(uid, activeProfileId, selectedDate, habitId, updatedStates);
+      }
 
       showToast(t.toastBlockDone(targetHabit.name));
     },
-    [habits, selectedDate, settings.hapticsEnabled, settings.soundEnabled, showToast, t]
+    [activeProfileId, selectedDate, showToast, t, uid]
   );
 
   const { timers, startOrResume, pause, reset } = useHabitTimers({
@@ -160,61 +377,73 @@ export default function App() {
   // Toggle a single block tile
   const handleToggleBlock = useCallback(
     (habitId: string, blockIndex: number) => {
-      const targetHabit = habits.find((h) => h.id === habitId);
+      const targetHabit = habitsRef.current.find((h) => h.id === habitId);
       if (!targetHabit) return;
 
-      triggerHaptic(12, settings.hapticsEnabled);
+      triggerHaptic(12, settingsRef.current.hapticsEnabled);
 
-      setLogs((prev) => {
-        const states = getBlockStates(targetHabit, prev, selectedDate);
-        const nextStates = [...states];
-        nextStates[blockIndex] = !nextStates[blockIndex];
+      const states = getBlockStates(targetHabit, logsRef.current, selectedDate);
+      const nextStates = [...states];
+      nextStates[blockIndex] = !nextStates[blockIndex];
 
-        return {
-          ...prev,
-          [selectedDate]: {
-            ...(prev[selectedDate] ?? {}),
-            [habitId]: nextStates,
-          },
-        };
-      });
+      setLogs((prev) => ({
+        ...prev,
+        [selectedDate]: {
+          ...(prev[selectedDate] ?? {}),
+          [habitId]: nextStates,
+        },
+      }));
+
+      if (uid && activeProfileId) {
+        void saveHabitBlockStatesToCloud(uid, activeProfileId, selectedDate, habitId, nextStates);
+      }
     },
-    [habits, selectedDate, settings.hapticsEnabled]
+    [activeProfileId, selectedDate, uid]
   );
 
   // Toggle entire daily goal at once
   const handleToggleAll = useCallback(
     (habitId: string) => {
-      const targetHabit = habits.find((h) => h.id === habitId);
+      const targetHabit = habitsRef.current.find((h) => h.id === habitId);
       if (!targetHabit) return;
 
-      triggerHaptic([16, 30, 16], settings.hapticsEnabled);
+      triggerHaptic([16, 30, 16], settingsRef.current.hapticsEnabled);
 
-      setLogs((prev) => {
-        const states = getBlockStates(targetHabit, prev, selectedDate);
-        const allDone = states.every(Boolean);
-        const nextStates = states.map(() => !allDone);
+      const states = getBlockStates(targetHabit, logsRef.current, selectedDate);
+      const allDone = states.every(Boolean);
+      const nextStates = states.map(() => !allDone);
 
-        return {
-          ...prev,
-          [selectedDate]: {
-            ...(prev[selectedDate] ?? {}),
-            [habitId]: nextStates,
-          },
-        };
-      });
+      setLogs((prev) => ({
+        ...prev,
+        [selectedDate]: {
+          ...(prev[selectedDate] ?? {}),
+          [habitId]: nextStates,
+        },
+      }));
+
+      if (uid && activeProfileId) {
+        void saveHabitBlockStatesToCloud(uid, activeProfileId, selectedDate, habitId, nextStates);
+      }
     },
-    [habits, selectedDate, settings.hapticsEnabled]
+    [activeProfileId, selectedDate, uid]
   );
 
   // Save new or edited habit (new habits always start from creation date = today)
   const handleSaveHabit = useCallback(
     (values: HabitFormValues, existingId?: string) => {
       if (existingId) {
-        setHabits((prev) =>
-          prev.map((h) => (h.id === existingId ? { ...h, ...values } : h))
-        );
+        const currentList = habitsRef.current;
+        const existingIndex = currentList.findIndex((h) => h.id === existingId);
+        const existing = existingIndex >= 0 ? currentList[existingIndex] : null;
+        if (!existing) return;
+
+        const updated: Habit = { ...existing, ...values };
+        setHabits((prev) => prev.map((h) => (h.id === existingId ? updated : h)));
         reset(existingId);
+
+        if (uid && activeProfileId) {
+          void saveHabitToCloud(uid, activeProfileId, updated, existingIndex);
+        }
         showToast(t.toastHabitSaved(values.name));
       } else {
         const created: Habit = {
@@ -225,17 +454,23 @@ export default function App() {
           ...values,
           createdAt: getTodayKey(),
         };
+        const nextOrder = habitsRef.current.length;
         setHabits((prev) => [...prev, created]);
+
+        if (uid && activeProfileId) {
+          void saveHabitToCloud(uid, activeProfileId, created, nextOrder);
+        }
         showToast(t.toastHabitAdded(values.name));
       }
     },
-    [reset, showToast, t]
+    [activeProfileId, reset, showToast, t, uid]
   );
 
   // Delete habit and clean up its log entries
   const handleDeleteHabit = useCallback(
     (habitId: string) => {
-      const removed = habits.find((h) => h.id === habitId);
+      const removed = habitsRef.current.find((h) => h.id === habitId);
+      const snapshotLogs = logsRef.current;
       reset(habitId);
       setHabits((prev) => prev.filter((h) => h.id !== habitId));
       setLogs((prev) => {
@@ -250,11 +485,14 @@ export default function App() {
         }
         return next;
       });
+      if (uid && activeProfileId) {
+        void deleteHabitFromCloud(uid, activeProfileId, habitId, snapshotLogs);
+      }
       if (removed) {
         showToast(t.toastHabitDeleted(removed.name));
       }
     },
-    [habits, reset, showToast, t]
+    [activeProfileId, reset, showToast, t, uid]
   );
 
   // Category CRUD
@@ -268,43 +506,61 @@ export default function App() {
         name: name.trim().slice(0, 32) || 'Kategorie',
         color: normalizeHexColor(color),
       };
-      setCategories((prev) => [...prev, created]);
+      const nextCategories = [...categoriesRef.current, created];
+      setCategories(nextCategories);
+      scheduleProfileCloudSync(nextCategories, settingsRef.current, true);
       showToast(t.toastCategoryCreated(created.name));
       return created;
     },
-    [showToast, t]
+    [scheduleProfileCloudSync, showToast, t]
   );
 
   const handleUpdateCategory = useCallback(
     (categoryId: string, patch: { name?: string; color?: string }) => {
-      setCategories((prev) =>
-        prev.map((cat) => {
-          if (cat.id !== categoryId) return cat;
-          return {
-            ...cat,
-            name: patch.name !== undefined ? patch.name.slice(0, 32) : cat.name,
-            color:
-              patch.color !== undefined
-                ? normalizeHexColor(patch.color, cat.color)
-                : cat.color,
-          };
-        })
-      );
+      const nextCategories = categoriesRef.current.map((cat) => {
+        if (cat.id !== categoryId) return cat;
+        return {
+          ...cat,
+          name: patch.name !== undefined ? patch.name.slice(0, 32) : cat.name,
+          color:
+            patch.color !== undefined
+              ? normalizeHexColor(patch.color, cat.color)
+              : cat.color,
+        };
+      });
+      setCategories(nextCategories);
+      scheduleProfileCloudSync(nextCategories, settingsRef.current, false);
     },
-    []
+    [scheduleProfileCloudSync]
   );
 
   const handleDeleteCategory = useCallback(
     (categoryId: string) => {
-      if (categories.length <= 1) return;
-      const target = categories.find((c) => c.id === categoryId);
-      const remaining = categories.filter((c) => c.id !== categoryId);
+      const currentCats = categoriesRef.current;
+      if (currentCats.length <= 1) return;
+      const target = currentCats.find((c) => c.id === categoryId);
+      const remaining = currentCats.filter((c) => c.id !== categoryId);
       const fallbackId = remaining[0].id;
 
-      setCategories(remaining);
-      setHabits((prev) =>
-        prev.map((h) => (h.accent === categoryId ? { ...h, accent: fallbackId } : h))
+      const updatedHabits = habitsRef.current.map((h) =>
+        h.accent === categoryId ? { ...h, accent: fallbackId } : h
       );
+      const affectedHabits = updatedHabits
+        .map((h, idx) => ({ habit: h, idx }))
+        .filter(({ habit }) =>
+          habitsRef.current.some((old) => old.id === habit.id && old.accent === categoryId)
+        );
+
+      setCategories(remaining);
+      setHabits(updatedHabits);
+      scheduleProfileCloudSync(remaining, settingsRef.current, true);
+
+      if (uid && activeProfileId && affectedHabits.length > 0) {
+        affectedHabits.forEach(({ habit, idx }) => {
+          void saveHabitToCloud(uid, activeProfileId, habit, idx);
+        });
+      }
+
       if (categoryFilter === categoryId) {
         setCategoryFilter('all');
       }
@@ -315,26 +571,32 @@ export default function App() {
         showToast(t.toastCategoryRemoved(target.name));
       }
     },
-    [categories, categoryFilter, editingCategoryId, showToast, t]
+    [activeProfileId, categoryFilter, editingCategoryId, scheduleProfileCloudSync, showToast, t, uid]
   );
 
   const handleCommitInlineCategory = useCallback(() => {
     if (!editingCategoryId) return;
-    const current = categories.find((c) => c.id === editingCategoryId);
+    const current = categoriesRef.current.find((c) => c.id === editingCategoryId);
     const trimmed = editingCategoryDraft.trim();
     const resolvedName = trimmed || current?.name || 'Kategorie';
-    handleUpdateCategory(editingCategoryId, {
-      name: resolvedName,
-      color: editingCategoryColor,
-    });
+    const nextCategories = categoriesRef.current.map((cat) =>
+      cat.id === editingCategoryId
+        ? {
+            ...cat,
+            name: resolvedName.slice(0, 32),
+            color: normalizeHexColor(editingCategoryColor, cat.color),
+          }
+        : cat
+    );
+    setCategories(nextCategories);
+    scheduleProfileCloudSync(nextCategories, settingsRef.current, true);
     setEditingCategoryId(null);
     showToast(t.toastCategorySaved(resolvedName));
   }, [
-    categories,
     editingCategoryColor,
     editingCategoryDraft,
     editingCategoryId,
-    handleUpdateCategory,
+    scheduleProfileCloudSync,
     showToast,
     t,
   ]);
@@ -342,47 +604,207 @@ export default function App() {
   const handleResetCategories = useCallback(() => {
     const defaults = DEFAULT_CATEGORIES.map((c) => ({ ...c }));
     const defaultIds = new Set(defaults.map((c) => c.id));
-    setCategories(defaults);
-    setHabits((prev) =>
-      prev.map((h) => (defaultIds.has(h.accent) ? h : { ...h, accent: defaults[0].id }))
+    const updatedHabits = habitsRef.current.map((h) =>
+      defaultIds.has(h.accent) ? h : { ...h, accent: defaults[0].id }
     );
+    setCategories(defaults);
+    setHabits(updatedHabits);
     setCategoryFilter('all');
+    scheduleProfileCloudSync(defaults, settingsRef.current, true);
+    if (uid && activeProfileId && updatedHabits.length > 0) {
+      void saveHabitsBatchToCloud(uid, activeProfileId, updatedHabits);
+    }
     showToast(t.toastDefaultCategories);
-  }, [showToast, t]);
+  }, [activeProfileId, scheduleProfileCloudSync, showToast, t, uid]);
 
   const handleImportBackup = useCallback(
     (payload: BackupPayload) => {
+      const currentProfile = activeProfileRef.current;
+      const nextCategories =
+        payload.categories && payload.categories.length > 0
+          ? payload.categories
+          : categoriesRef.current;
+      const prevHabitIds = habitsRef.current.map((h) => h.id);
+      const prevLogDateKeys = Object.keys(logsRef.current);
+
       setHabits(payload.habits);
       setLogs(payload.logs);
       setSettings(payload.settings);
-      if (payload.categories && payload.categories.length > 0) {
-        setCategories(payload.categories);
-      }
+      setCategories(nextCategories);
       setCategoryFilter('all');
+
+      if (uid && currentProfile) {
+        void replaceAllProfileCloudData(
+          uid,
+          currentProfile,
+          {
+            habits: payload.habits,
+            logs: payload.logs,
+            categories: nextCategories,
+            settings: payload.settings,
+          },
+          prevHabitIds,
+          prevLogDateKeys
+        );
+      }
+
       const nextT = getTranslations(payload.settings.language);
       showToast(nextT.backupImportedMsg(payload.habits.length));
     },
-    [showToast]
+    [showToast, uid]
   );
 
   const handleResetAllData = useCallback(() => {
+    const currentProfile = activeProfileRef.current;
+    const prevHabitIds = habitsRef.current.map((h) => h.id);
+    const prevLogDateKeys = Object.keys(logsRef.current);
     for (const id of Object.keys(timers)) {
       reset(id);
     }
     setHabits([]);
     setLogs({});
     setCategoryFilter('all');
-  }, [reset, timers]);
+    if (uid && currentProfile) {
+      void replaceAllProfileCloudData(
+        uid,
+        currentProfile,
+        {
+          habits: [],
+          logs: {},
+          categories: categoriesRef.current,
+          settings: settingsRef.current,
+        },
+        prevHabitIds,
+        prevLogDateKeys
+      );
+    }
+  }, [reset, timers, uid]);
 
   const handleRestoreStarterHabits = useCallback(() => {
     const starter = createStarterHabits();
-    const validIds = new Set(categories.map((c) => c.id));
-    const fallbackId = categories[0]?.id ?? 'lime';
-    setHabits(
-      starter.map((h) => (validIds.has(h.accent) ? h : { ...h, accent: fallbackId }))
+    const validIds = new Set(categoriesRef.current.map((c) => c.id));
+    const fallbackId = categoriesRef.current[0]?.id ?? 'lime';
+    const nextHabits = starter.map((h) =>
+      validIds.has(h.accent) ? h : { ...h, accent: fallbackId }
     );
+    setHabits(nextHabits);
+    if (uid && activeProfileId) {
+      void saveHabitsBatchToCloud(uid, activeProfileId, nextHabits);
+    }
     showToast(t.toastStarterLoaded);
-  }, [categories, showToast, t]);
+  }, [activeProfileId, showToast, t, uid]);
+
+  // Multi-profile selection, creation, editing & deletion
+  const handleSelectProfile = useCallback(
+    (profileId: string) => {
+      if (profileId === activeProfileId) return;
+      for (const id of Object.keys(timers)) {
+        reset(id);
+      }
+      const target = profilesRef.current.find((p) => p.id === profileId);
+      setActiveProfileId(profileId);
+      setCategoryFilter('all');
+      setShowCalendar(false);
+      setShowOtherHabits(false);
+      setEditingCategoryId(null);
+      setSelectedDate(getTodayKey());
+      setActiveTab('today');
+      if (target && activeProfileId) {
+        showToast(t.toastProfileSwitched(target.name));
+      }
+    },
+    [activeProfileId, reset, showToast, t, timers]
+  );
+
+  const handleSaveProfile = useCallback(
+    (values: ProfileFormValues, existingId?: string) => {
+      if (!uid) return;
+      if (existingId) {
+        const existing = profilesRef.current.find((p) => p.id === existingId);
+        if (!existing) return;
+        const updated: UserProfile = {
+          ...existing,
+          name: values.name,
+          emoji: values.emoji,
+          color: values.color,
+        };
+        setProfiles((prev) => prev.map((p) => (p.id === existingId ? updated : p)));
+        void saveUserProfileToCloud(uid, updated);
+        showToast(t.toastProfileUpdated(updated.name));
+      } else {
+        const created: UserProfile = {
+          id:
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? `prof-${crypto.randomUUID().slice(0, 10)}`
+              : `prof-${Date.now()}`,
+          name: values.name,
+          emoji: values.emoji,
+          color: values.color,
+          categories: DEFAULT_CATEGORIES.map((c) => ({ ...c })),
+          settings: { ...settingsRef.current },
+          createdAt: new Date().toISOString(),
+          order:
+            profilesRef.current.length > 0
+              ? Math.max(...profilesRef.current.map((p) => p.order)) + 1
+              : 0,
+        };
+        setProfiles((prev) => [...prev, created]);
+        void saveUserProfileToCloud(uid, created);
+        showToast(t.toastProfileCreated(created.name));
+        // If user created a profile from the quick switcher while inside an active profile, switch right into it
+        if (activeProfileId) {
+          for (const id of Object.keys(timers)) {
+            reset(id);
+          }
+          setActiveProfileId(created.id);
+          setCategoryFilter('all');
+          setSelectedDate(getTodayKey());
+          setActiveTab('today');
+        }
+      }
+    },
+    [activeProfileId, reset, showToast, t, timers, uid]
+  );
+
+  const handleDeleteProfile = useCallback(
+    (profileId: string) => {
+      if (!uid) return;
+      const target = profilesRef.current.find((p) => p.id === profileId);
+      if (activeProfileId === profileId) {
+        for (const id of Object.keys(timers)) {
+          reset(id);
+        }
+        setActiveProfileId(null);
+        setHabits([]);
+        setLogs({});
+      }
+      setProfiles((prev) => prev.filter((p) => p.id !== profileId));
+      void deleteUserProfileFromCloud(uid, profileId);
+      if (target) {
+        showToast(t.toastProfileDeleted(target.name));
+      }
+    },
+    [activeProfileId, reset, showToast, t, timers, uid]
+  );
+
+  const openCreateProfileModal = useCallback(() => {
+    setEditingProfile(null);
+    setProfileModalOpen(true);
+  }, []);
+
+  const openEditProfileModal = useCallback((profile: UserProfile) => {
+    setEditingProfile(profile);
+    setProfileModalOpen(true);
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    for (const id of Object.keys(timers)) {
+      reset(id);
+    }
+    if (auth) {
+      void signOut(auth);
+    }
+  }, [reset, timers]);
 
   const openCreateSheet = () => {
     setEditingHabit(null);
@@ -486,6 +908,58 @@ export default function App() {
   const ringDashOffset =
     ringCircumference - (daySummary.avgPercent / 100) * ringCircumference;
 
+  if (!authReady) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#0B0D10] text-[#F4F6F8]">
+        <BrandMark />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen t={t} />;
+  }
+
+  // Netflix-style Profile Selector shown right after login (and whenever switching via overview)
+  if (!activeProfile) {
+    return (
+      <>
+        <ProfileSelectorScreen
+          profiles={profiles}
+          profilesLoaded={profilesLoaded}
+          userEmail={user.email}
+          cloudError={cloudError}
+          t={t}
+          onSelectProfile={handleSelectProfile}
+          onCreateProfile={openCreateProfileModal}
+          onEditProfile={openEditProfileModal}
+          onSignOut={handleSignOut}
+        />
+
+        <ProfileFormModal
+          isOpen={profileModalOpen}
+          editingProfile={editingProfile}
+          existingProfiles={profiles}
+          t={t}
+          onClose={() => setProfileModalOpen(false)}
+          onSave={handleSaveProfile}
+          onDelete={handleDeleteProfile}
+        />
+
+        {toast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-[#C4F82A]/40 bg-[#14171D] px-4 py-2.5 text-sm font-medium text-[#F4F6F8] shadow-xl"
+          >
+            <Check className="h-4 w-4 shrink-0 text-[#C4F82A]" aria-hidden="true" />
+            <span className="whitespace-nowrap">{toast}</span>
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-[#0B0D10] text-[#F4F6F8]">
       {/* Desktop Top Navigation Bar (Strict 3-zone contract) */}
@@ -547,8 +1021,8 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Primary Action + Top-Right Active Profile Switcher Icon */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={openCreateSheet}
@@ -557,12 +1031,26 @@ export default function App() {
               <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
               <span>{t.newHabit}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setProfileSwitcherOpen(true)}
+              title={`${activeProfile.name} — ${t.switchProfileBtn}`}
+              aria-label={`${activeProfile.name} — ${t.switchProfileBtn}`}
+              style={{
+                backgroundColor: `${activeProfile.color}24`,
+                borderColor: activeProfile.color,
+              }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 text-lg transition-transform hover:scale-[1.05] active:scale-[0.95]"
+            >
+              <span aria-hidden="true">{activeProfile.emoji}</span>
+            </button>
           </div>
         </div>
       </header>
 
       {/* Mobile Non-Sticky Top Bar */}
-      <header className="flex items-center justify-between gap-4 px-4 pt-5 pb-2 md:hidden">
+      <header className="flex items-center justify-between gap-3 px-4 pt-5 pb-2 md:hidden">
         <button
           type="button"
           onClick={() => setActiveTab('today')}
@@ -582,11 +1070,36 @@ export default function App() {
             <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
             <span>{t.newShort}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setProfileSwitcherOpen(true)}
+            title={`${activeProfile.name} — ${t.switchProfileBtn}`}
+            aria-label={`${activeProfile.name} — ${t.switchProfileBtn}`}
+            style={{
+              backgroundColor: `${activeProfile.color}24`,
+              borderColor: activeProfile.color,
+            }}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 text-xl transition-transform active:scale-[0.95]"
+          >
+            <span aria-hidden="true">{activeProfile.emoji}</span>
+          </button>
         </div>
       </header>
 
       {/* Main Content Container */}
       <main className="mx-auto w-full max-w-6xl px-4 pt-3 pb-28 sm:px-6 md:pt-8 md:pb-14">
+        {/* Firestore Security Rules / Permission Alert */}
+        {cloudError === 'permission-denied' && (
+          <div
+            role="alert"
+            className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#FB7185]/40 bg-[#FB7185]/10 px-4 py-3 text-sm text-[#FDA4AF]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t.syncErrorPermission}</span>
+          </div>
+        )}
+
         {/* Live Timer Jump Banner when browsing other tabs */}
         {activeTab !== 'today' && runningTimers.length > 0 && (
           <button
@@ -1121,8 +1634,10 @@ export default function App() {
             logs={logs}
             settings={settings}
             categories={categories}
+            activeProfile={activeProfile}
+            userEmail={user.email}
             t={t}
-            onUpdateSettings={setSettings}
+            onUpdateSettings={handleUpdateSettings}
             onAddCategory={handleAddCategory}
             onUpdateCategory={handleUpdateCategory}
             onDeleteCategory={handleDeleteCategory}
@@ -1130,6 +1645,8 @@ export default function App() {
             onImportBackup={handleImportBackup}
             onResetAllData={handleResetAllData}
             onRestoreStarterHabits={handleRestoreStarterHabits}
+            onOpenProfileSwitcher={() => setProfileSwitcherOpen(true)}
+            onSignOut={handleSignOut}
           />
         )}
       </main>
@@ -1190,6 +1707,36 @@ export default function App() {
         onClose={() => setSheetOpen(false)}
         onSave={handleSaveHabit}
         onDelete={handleDeleteHabit}
+      />
+
+      {/* Quick Profile Switcher Sheet (top-right icon) */}
+      <ProfileSwitcherSheet
+        isOpen={profileSwitcherOpen}
+        profiles={profiles}
+        activeProfileId={activeProfile.id}
+        t={t}
+        onClose={() => setProfileSwitcherOpen(false)}
+        onSelectProfile={handleSelectProfile}
+        onCreateProfile={openCreateProfileModal}
+        onEditProfile={openEditProfileModal}
+        onDeleteProfile={handleDeleteProfile}
+        onShowAllProfiles={() => {
+          for (const id of Object.keys(timers)) {
+            reset(id);
+          }
+          setActiveProfileId(null);
+        }}
+      />
+
+      {/* Profile Create / Rename / Edit Modal */}
+      <ProfileFormModal
+        isOpen={profileModalOpen}
+        editingProfile={editingProfile}
+        existingProfiles={profiles}
+        t={t}
+        onClose={() => setProfileModalOpen(false)}
+        onSave={handleSaveProfile}
+        onDelete={handleDeleteProfile}
       />
 
       {/* Non-Intrusive Feedback Toast */}

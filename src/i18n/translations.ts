@@ -262,6 +262,63 @@ export interface TranslationStrings {
   toastCategorySaved: (name: string) => string;
   toastDefaultCategories: string;
   toastStarterLoaded: string;
+
+  // Auth & Cloud Sync
+  authHeadline: string;
+  authSubline: string;
+  authContinueGoogle: string;
+  authOrEmail: string;
+  authSignInTab: string;
+  authSignUpTab: string;
+  authEmailLabel: string;
+  authPasswordLabel: string;
+  authPasswordPlaceholder: string;
+  authSignInBtn: string;
+  authSignUpBtn: string;
+  authForgotPassword: string;
+  authResetSent: string;
+  authMissingApiKey: string;
+  authErrInvalidCreds: string;
+  authErrEmailInUse: string;
+  authErrWeakPassword: string;
+  authErrInvalidEmail: string;
+  authErrPopupClosed: string;
+  authErrUnauthorizedDomain: string;
+  authErrNetwork: string;
+  authErrGeneric: string;
+  accountCardTitle: string;
+  accountCardDesc: string;
+  signedInAs: string;
+  signOutBtn: string;
+  syncErrorPermission: string;
+
+  // Multi-Profile System
+  profilePickerTitle: string;
+  profilePickerSubtitle: string;
+  profileCreateBtn: string;
+  profileManageBtn: string;
+  profileDoneManageBtn: string;
+  profileEmptyHint: string;
+  profileModalCreateTitle: string;
+  profileModalEditTitle: string;
+  profileNameLabel: string;
+  profileNamePlaceholder: string;
+  profileEmojiLabel: string;
+  profileColorLabel: string;
+  profileErrNameRequired: string;
+  profileSwitcherTitle: string;
+  profileActiveLabel: string;
+  profileAllProfilesBtn: string;
+  profileRenameEditAria: string;
+  profileDeleteBtn: string;
+  profileDeleteConfirmTitle: (name: string) => string;
+  profileDeleteConfirmDesc: string;
+  toastProfileCreated: (name: string) => string;
+  toastProfileUpdated: (name: string) => string;
+  toastProfileDeleted: (name: string) => string;
+  toastProfileSwitched: (name: string) => string;
+  activeProfileLabel: string;
+  switchProfileBtn: string;
 }
 
 const DE: TranslationStrings = {
@@ -374,7 +431,7 @@ const DE: TranslationStrings = {
   bestShort: 'Rekord',
 
   settingsTitle: 'Einstellungen & Datensicherung',
-  settingsSubtitle: 'Alle Daten bleiben lokal in deinem Browser gespeichert — ohne Konto und ohne Cloud.',
+  settingsSubtitle: 'Deine Habits werden automatisch zwischen Handy und PC synchronisiert — auch offline.',
   languageTitle: 'Sprache',
   languageDesc: 'Wähle deine bevorzugte Anzeigesprache (alphabetisch sortiert).',
   languageSelectLabel: 'Anzeigesprache auswählen',
@@ -427,6 +484,61 @@ const DE: TranslationStrings = {
   toastCategorySaved: (n) => `Kategorie gespeichert: „${n}“`,
   toastDefaultCategories: 'Standard-Kategorien wiederhergestellt',
   toastStarterLoaded: 'Beispiel-Habits geladen',
+
+  authHeadline: 'Deine Habits, überall synchron.',
+  authSubline: 'Melde dich an, um deine Habits in Echtzeit zwischen Handy und PC zu synchronisieren — auch offline.',
+  authContinueGoogle: 'Mit Google anmelden',
+  authOrEmail: 'oder per E-Mail',
+  authSignInTab: 'Anmelden',
+  authSignUpTab: 'Registrieren',
+  authEmailLabel: 'E-Mail',
+  authPasswordLabel: 'Passwort',
+  authPasswordPlaceholder: 'Mindestens 6 Zeichen',
+  authSignInBtn: 'Anmelden',
+  authSignUpBtn: 'Konto erstellen',
+  authForgotPassword: 'Passwort vergessen?',
+  authResetSent: 'Link zum Zurücksetzen wurde an deine E-Mail gesendet.',
+  authMissingApiKey: 'VITE_FIREBASE_API_KEY fehlt in den Secrets. Bitte hinterlege deinen Firebase API-Key.',
+  authErrInvalidCreds: 'E-Mail oder Passwort ist nicht korrekt.',
+  authErrEmailInUse: 'Diese E-Mail-Adresse ist bereits registriert.',
+  authErrWeakPassword: 'Das Passwort muss mindestens 6 Zeichen lang sein.',
+  authErrInvalidEmail: 'Bitte gib eine gültige E-Mail-Adresse ein.',
+  authErrPopupClosed: 'Anmeldung abgebrochen.',
+  authErrUnauthorizedDomain: 'Diese Domain ist in Firebase Authentication noch nicht freigegeben (Authorized Domains).',
+  authErrNetwork: 'Keine Internetverbindung. Bitte prüfe dein Netz und versuche es erneut.',
+  authErrGeneric: 'Anmeldung fehlgeschlagen. Bitte versuche es erneut.',
+  accountCardTitle: 'Konto & Cloud-Sync',
+  accountCardDesc: 'Echtzeit-Synchronisierung über Firebase Firestore inklusive Offline-Speicherung.',
+  signedInAs: 'Angemeldet als',
+  signOutBtn: 'Abmelden',
+  syncErrorPermission: 'Kein Zugriff auf Firestore. Bitte prüfe deine Firestore Security Rules.',
+
+  profilePickerTitle: 'Wer trackt heute?',
+  profilePickerSubtitle: 'Wähle ein Profil oder erstelle ein neues — jedes Profil hat eigene Habits und Statistiken.',
+  profileCreateBtn: 'Neues Profil erstellen',
+  profileManageBtn: 'Profile verwalten',
+  profileDoneManageBtn: 'Fertig',
+  profileEmptyHint: 'Erstelle dein erstes Profil, um Habits getrennt nach Person oder Lebensbereich zu verfolgen.',
+  profileModalCreateTitle: 'Neues Profil erstellen',
+  profileModalEditTitle: 'Profil bearbeiten',
+  profileNameLabel: 'Profilname',
+  profileNamePlaceholder: 'z. B. Privat, Sport, Arbeit, Max',
+  profileEmojiLabel: 'Emoji',
+  profileColorLabel: 'Farbe',
+  profileErrNameRequired: 'Bitte gib einen Namen für das Profil ein.',
+  profileSwitcherTitle: 'Profile',
+  profileActiveLabel: 'Aktiv',
+  profileAllProfilesBtn: 'Alle Profile anzeigen',
+  profileRenameEditAria: 'Profil umbenennen oder anpassen',
+  profileDeleteBtn: 'Profil löschen',
+  profileDeleteConfirmTitle: (n) => `Profil „${n}“ wirklich löschen?`,
+  profileDeleteConfirmDesc: 'Alle Habits, Blöcke und abgehakten Tage dieses Profils werden unwiderruflich gelöscht.',
+  toastProfileCreated: (n) => `Profil „${n}“ erstellt`,
+  toastProfileUpdated: (n) => `Profil „${n}“ gespeichert`,
+  toastProfileDeleted: (n) => `Profil „${n}“ gelöscht`,
+  toastProfileSwitched: (n) => `Profil gewechselt: ${n}`,
+  activeProfileLabel: 'Aktives Profil',
+  switchProfileBtn: 'Profil wechseln',
 };
 
 const EN: TranslationStrings = {
@@ -539,7 +651,7 @@ const EN: TranslationStrings = {
   bestShort: 'Best',
 
   settingsTitle: 'Settings & Backup',
-  settingsSubtitle: 'All data stays locally in your browser — no account and no cloud.',
+  settingsSubtitle: 'Your habits sync automatically in real time between phone and PC — even offline.',
   languageTitle: 'Language',
   languageDesc: 'Choose your preferred interface language (sorted alphabetically).',
   languageSelectLabel: 'Select interface language',
@@ -592,6 +704,61 @@ const EN: TranslationStrings = {
   toastCategorySaved: (n) => `Category saved: “${n}”`,
   toastDefaultCategories: 'Default categories restored',
   toastStarterLoaded: 'Starter habits loaded',
+
+  authHeadline: 'Your habits, synced everywhere.',
+  authSubline: 'Sign in to sync your habits in real time across phone and desktop — including offline.',
+  authContinueGoogle: 'Continue with Google',
+  authOrEmail: 'or with email',
+  authSignInTab: 'Sign In',
+  authSignUpTab: 'Create Account',
+  authEmailLabel: 'Email',
+  authPasswordLabel: 'Password',
+  authPasswordPlaceholder: 'At least 6 characters',
+  authSignInBtn: 'Sign In',
+  authSignUpBtn: 'Create Account',
+  authForgotPassword: 'Forgot password?',
+  authResetSent: 'Password reset link has been sent to your email.',
+  authMissingApiKey: 'VITE_FIREBASE_API_KEY is missing in Secrets. Please configure your Firebase API key.',
+  authErrInvalidCreds: 'Incorrect email or password.',
+  authErrEmailInUse: 'This email address is already registered.',
+  authErrWeakPassword: 'Password must be at least 6 characters long.',
+  authErrInvalidEmail: 'Please enter a valid email address.',
+  authErrPopupClosed: 'Sign-in was canceled.',
+  authErrUnauthorizedDomain: 'This domain is not yet allowed in Firebase Authentication (Authorized Domains).',
+  authErrNetwork: 'Network error. Please check your connection and try again.',
+  authErrGeneric: 'Sign-in failed. Please try again.',
+  accountCardTitle: 'Account & Cloud Sync',
+  accountCardDesc: 'Real-time Firebase Firestore sync with automatic offline persistence.',
+  signedInAs: 'Signed in as',
+  signOutBtn: 'Sign Out',
+  syncErrorPermission: 'Firestore access denied. Please check your Firestore Security Rules.',
+
+  profilePickerTitle: 'Who’s tracking today?',
+  profilePickerSubtitle: 'Choose a profile or create a new one — each profile keeps its own habits and stats.',
+  profileCreateBtn: 'Create new profile',
+  profileManageBtn: 'Manage profiles',
+  profileDoneManageBtn: 'Done',
+  profileEmptyHint: 'Create your first profile to keep habits completely separate by person or area of life.',
+  profileModalCreateTitle: 'Create new profile',
+  profileModalEditTitle: 'Edit profile',
+  profileNameLabel: 'Profile name',
+  profileNamePlaceholder: 'e.g. Personal, Fitness, Work, Alex',
+  profileEmojiLabel: 'Emoji',
+  profileColorLabel: 'Color',
+  profileErrNameRequired: 'Please enter a name for the profile.',
+  profileSwitcherTitle: 'Profiles',
+  profileActiveLabel: 'Active',
+  profileAllProfilesBtn: 'View all profiles',
+  profileRenameEditAria: 'Rename or edit profile',
+  profileDeleteBtn: 'Delete profile',
+  profileDeleteConfirmTitle: (n) => `Delete profile “${n}”?`,
+  profileDeleteConfirmDesc: 'All habits, blocks, and history inside this profile will be permanently deleted.',
+  toastProfileCreated: (n) => `Profile “${n}” created`,
+  toastProfileUpdated: (n) => `Profile “${n}” updated`,
+  toastProfileDeleted: (n) => `Profile “${n}” deleted`,
+  toastProfileSwitched: (n) => `Switched to ${n}`,
+  activeProfileLabel: 'Active profile',
+  switchProfileBtn: 'Switch profile',
 };
 
 const AZ: TranslationStrings = {
@@ -704,7 +871,7 @@ const AZ: TranslationStrings = {
   bestShort: 'Rekord',
 
   settingsTitle: 'Ayarlar və ehtiyat nüsxə',
-  settingsSubtitle: 'Bütün məlumatlar brauzerinizdə lokal saxlanılır — hesab və bulud olmadan.',
+  settingsSubtitle: 'Vərdişləriniz telefon və kompüter arasında real vaxtda — hətta oflayn da sinxronlaşır.',
   languageTitle: 'Dil',
   languageDesc: 'İstədiyiniz interfeys dilini seçin (əlifba sırası ilə).',
   languageSelectLabel: 'İnterfeys dilini seçin',
@@ -757,6 +924,61 @@ const AZ: TranslationStrings = {
   toastCategorySaved: (n) => `Kateqoriya saxlanıldı: «${n}»`,
   toastDefaultCategories: 'Standart kateqoriyalar bərpa edildi',
   toastStarterLoaded: 'Nümunə vərdişlər yükləndi',
+
+  authHeadline: 'Vərdişləriniz hər yerdə sinxron.',
+  authSubline: 'Telefon və kompüter arasında real vaxt sinxronizasiyası üçün daxil olun.',
+  authContinueGoogle: 'Google ilə daxil ol',
+  authOrEmail: 'və ya e-poçt ilə',
+  authSignInTab: 'Daxil ol',
+  authSignUpTab: 'Qeydiyyat',
+  authEmailLabel: 'E-poçt',
+  authPasswordLabel: 'Şifrə',
+  authPasswordPlaceholder: 'Ən azı 6 simvol',
+  authSignInBtn: 'Daxil ol',
+  authSignUpBtn: 'Hesab yarat',
+  authForgotPassword: 'Şifrəni unutmusunuz?',
+  authResetSent: 'Şifrə bərpası linki e-poçtunuza göndərildi.',
+  authMissingApiKey: 'Secrets bölməsində VITE_FIREBASE_API_KEY tapılmadı.',
+  authErrInvalidCreds: 'E-poçt və ya şifrə yanlışdır.',
+  authErrEmailInUse: 'Bu e-poçt ünvanı artıq qeydiyyatdan keçib.',
+  authErrWeakPassword: 'Şifrə ən azı 6 simvoldan ibarət olmalıdır.',
+  authErrInvalidEmail: 'Düzgün e-poçt ünvanı daxil edin.',
+  authErrPopupClosed: 'Giriş ləğv edildi.',
+  authErrUnauthorizedDomain: 'Bu domen Firebase Authentication-da icazə verilən domenlərə əlavə edilməyib.',
+  authErrNetwork: 'İnternet bağlantısı yoxdur. Yenidən cəhd edin.',
+  authErrGeneric: 'Giriş uğursuz oldu. Yenidən cəhd edin.',
+  accountCardTitle: 'Hesab və Bulud sinxronizasiyası',
+  accountCardDesc: 'Oflayn dəstəyi ilə Firebase Firestore vasitəsilə real vaxt sinxronizasiyası.',
+  signedInAs: 'Daxil olunub',
+  signOutBtn: 'Çıxış',
+  syncErrorPermission: 'Firestore girişinə icazə verilmədi. Security Rules ayarlarını yoxlayın.',
+
+  profilePickerTitle: 'Bu gün kim izləyir?',
+  profilePickerSubtitle: 'Profil seçin və ya yenisini yaradın — hər profilin öz vərdişləri və statistikası var.',
+  profileCreateBtn: 'Yeni profil yarat',
+  profileManageBtn: 'Profilləri idarə et',
+  profileDoneManageBtn: 'Hazırdır',
+  profileEmptyHint: 'Vərdişləri şəxs və ya sahə üzrə ayrı saxlamaq üçün ilk profilinizi yaradın.',
+  profileModalCreateTitle: 'Yeni profil yarat',
+  profileModalEditTitle: 'Profili redaktə et',
+  profileNameLabel: 'Profil adı',
+  profileNamePlaceholder: 'məs. Şəxsi, İdman, İş',
+  profileEmojiLabel: 'Emoji',
+  profileColorLabel: 'Rəng',
+  profileErrNameRequired: 'Zəhmət olmasa profil adını daxil edin.',
+  profileSwitcherTitle: 'Profillər',
+  profileActiveLabel: 'Aktiv',
+  profileAllProfilesBtn: 'Bütün profilləri göstər',
+  profileRenameEditAria: 'Profili redaktə et',
+  profileDeleteBtn: 'Profili sil',
+  profileDeleteConfirmTitle: (n) => `«${n}» profili həqiqətən silinsin?`,
+  profileDeleteConfirmDesc: 'Bu profilin bütün vərdişləri, blokları və tarixçəsi həmişəlik silinəcək.',
+  toastProfileCreated: (n) => `«${n}» profili yaradıldı`,
+  toastProfileUpdated: (n) => `«${n}» profili yeniləndi`,
+  toastProfileDeleted: (n) => `«${n}» profili silindi`,
+  toastProfileSwitched: (n) => `Profil dəyişdirildi: ${n}`,
+  activeProfileLabel: 'Aktiv profil',
+  switchProfileBtn: 'Profili dəyiş',
 };
 
 const RU: TranslationStrings = {
@@ -869,7 +1091,7 @@ const RU: TranslationStrings = {
   bestShort: 'Рекорд',
 
   settingsTitle: 'Настройки и резервная копия',
-  settingsSubtitle: 'Все данные хранятся локально в браузере — без аккаунта и облака.',
+  settingsSubtitle: 'Ваши привычки автоматически синхронизируются между телефоном и ПК — даже офлайн.',
   languageTitle: 'Язык',
   languageDesc: 'Выберите удобный язык интерфейса (в алфавитном порядке).',
   languageSelectLabel: 'Выбрать язык интерфейса',
@@ -922,6 +1144,61 @@ const RU: TranslationStrings = {
   toastCategorySaved: (n) => `Категория сохранена: «${n}»`,
   toastDefaultCategories: 'Стандартные категории восстановлены',
   toastStarterLoaded: 'Примеры привычек загружены',
+
+  authHeadline: 'Ваши привычки — всегда под рукой.',
+  authSubline: 'Войдите, чтобы синхронизировать данные в реальном времени между телефоном и ПК.',
+  authContinueGoogle: 'Войти через Google',
+  authOrEmail: 'или по эл. почте',
+  authSignInTab: 'Войти',
+  authSignUpTab: 'Регистрация',
+  authEmailLabel: 'Эл. почта',
+  authPasswordLabel: 'Пароль',
+  authPasswordPlaceholder: 'Минимум 6 символов',
+  authSignInBtn: 'Войти',
+  authSignUpBtn: 'Создать аккаунт',
+  authForgotPassword: 'Забыли пароль?',
+  authResetSent: 'Ссылка для сброса пароля отправлена на почту.',
+  authMissingApiKey: 'Отсутствует VITE_FIREBASE_API_KEY в Secrets.',
+  authErrInvalidCreds: 'Неверная почта или пароль.',
+  authErrEmailInUse: 'Эта почта уже зарегистрирована.',
+  authErrWeakPassword: 'Пароль должен содержать минимум 6 символов.',
+  authErrInvalidEmail: 'Введите корректный адрес эл. почты.',
+  authErrPopupClosed: 'Вход отменён.',
+  authErrUnauthorizedDomain: 'Этот домен не добавлен в Authorized Domains в Firebase Authentication.',
+  authErrNetwork: 'Нет подключения к сети. Попробуйте снова.',
+  authErrGeneric: 'Не удалось войти. Попробуйте снова.',
+  accountCardTitle: 'Аккаунт и облачная синхронизация',
+  accountCardDesc: 'Синхронизация в реальном времени через Firebase Firestore с офлайн-кешем.',
+  signedInAs: 'Вы вошли как',
+  signOutBtn: 'Выйти',
+  syncErrorPermission: 'Нет доступа к Firestore. Проверьте правила безопасности (Security Rules).',
+
+  profilePickerTitle: 'Кто сегодня трекает?',
+  profilePickerSubtitle: 'Выберите профиль или создайте новый — у каждого профиля свои привычки и статистика.',
+  profileCreateBtn: 'Создать профиль',
+  profileManageBtn: 'Управление профилями',
+  profileDoneManageBtn: 'Готово',
+  profileEmptyHint: 'Создайте первый профиль, чтобы вести привычки отдельно для каждого человека или сферы жизни.',
+  profileModalCreateTitle: 'Новый профиль',
+  profileModalEditTitle: 'Редактировать профиль',
+  profileNameLabel: 'Имя профиля',
+  profileNamePlaceholder: 'напр. Личное, Спорт, Работа',
+  profileEmojiLabel: 'Эмодзи',
+  profileColorLabel: 'Цвет',
+  profileErrNameRequired: 'Введите имя профиля.',
+  profileSwitcherTitle: 'Профили',
+  profileActiveLabel: 'Активен',
+  profileAllProfilesBtn: 'Все профили',
+  profileRenameEditAria: 'Изменить профиль',
+  profileDeleteBtn: 'Удалить профиль',
+  profileDeleteConfirmTitle: (n) => `Удалить профиль «${n}»?`,
+  profileDeleteConfirmDesc: 'Все привычки, блоки и история этого профиля будут удалены безвозвратно.',
+  toastProfileCreated: (n) => `Профиль «${n}» создан`,
+  toastProfileUpdated: (n) => `Профиль «${n}» обновлён`,
+  toastProfileDeleted: (n) => `Профиль «${n}» удалён`,
+  toastProfileSwitched: (n) => `Активный профиль: ${n}`,
+  activeProfileLabel: 'Активный профиль',
+  switchProfileBtn: 'Сменить профиль',
 };
 
 const TR: TranslationStrings = {
@@ -1034,7 +1311,7 @@ const TR: TranslationStrings = {
   bestShort: 'Rekor',
 
   settingsTitle: 'Ayarlar ve Yedekleme',
-  settingsSubtitle: 'Tüm veriler tarayıcında yerel olarak saklanır — hesap ve bulut yok.',
+  settingsSubtitle: 'Alışkanlıkların telefon ve bilgisayar arasında çevrimdışı destekle anlık senkronize olur.',
   languageTitle: 'Dil',
   languageDesc: 'Tercih ettiğin arayüz dilini seç (alfabetik sıralı).',
   languageSelectLabel: 'Arayüz dilini seç',
@@ -1087,6 +1364,61 @@ const TR: TranslationStrings = {
   toastCategorySaved: (n) => `Kategori kaydedildi: “${n}”`,
   toastDefaultCategories: 'Varsayılan kategoriler geri yüklendi',
   toastStarterLoaded: 'Örnek alışkanlıklar yüklendi',
+
+  authHeadline: 'Alışkanlıkların her yerde senkron.',
+  authSubline: 'Telefon ve bilgisayar arasında anlık ve çevrimdışı senkronizasyon için giriş yap.',
+  authContinueGoogle: 'Google ile giriş yap',
+  authOrEmail: 'veya e-posta ile',
+  authSignInTab: 'Giriş Yap',
+  authSignUpTab: 'Kayıt Ol',
+  authEmailLabel: 'E-posta',
+  authPasswordLabel: 'Şifre',
+  authPasswordPlaceholder: 'En az 6 karakter',
+  authSignInBtn: 'Giriş Yap',
+  authSignUpBtn: 'Hesap Oluştur',
+  authForgotPassword: 'Şifremi unuttum',
+  authResetSent: 'Şifre sıfırlama bağlantısı e-posta adresine gönderildi.',
+  authMissingApiKey: 'Secrets içinde VITE_FIREBASE_API_KEY eksik.',
+  authErrInvalidCreds: 'E-posta veya şifre hatalı.',
+  authErrEmailInUse: 'Bu e-posta adresi zaten kayıtlı.',
+  authErrWeakPassword: 'Şifre en az 6 karakter olmalıdır.',
+  authErrInvalidEmail: 'Lütfen geçerli bir e-posta adresi girin.',
+  authErrPopupClosed: 'Giriş iptal edildi.',
+  authErrUnauthorizedDomain: 'Bu alan adı Firebase Authentication yetkili alan adlarında (Authorized Domains) kayıtlı değil.',
+  authErrNetwork: 'İnternet bağlantısı yok. Tekrar deneyin.',
+  authErrGeneric: 'Giriş başarısız oldu. Tekrar deneyin.',
+  accountCardTitle: 'Hesap ve Bulut Senkronizasyonu',
+  accountCardDesc: 'Çevrimdışı destekli Firebase Firestore ile gerçek zamanlı senkronizasyon.',
+  signedInAs: 'Giriş yapılan hesap',
+  signOutBtn: 'Çıkış Yap',
+  syncErrorPermission: 'Firestore erişimi reddedildi. Lütfen Firestore Security Rules ayarlarını kontrol edin.',
+
+  profilePickerTitle: 'Bugün kim takip ediyor?',
+  profilePickerSubtitle: 'Bir profil seç veya yeni bir profil oluştur — her profilin kendi alışkanlıkları ve istatistikleri vardır.',
+  profileCreateBtn: 'Yeni profil oluştur',
+  profileManageBtn: 'Profilleri yönet',
+  profileDoneManageBtn: 'Tamam',
+  profileEmptyHint: 'Alışkanlıklarını kişi veya yaşam alanına göre ayrı tutmak için ilk profilini oluştur.',
+  profileModalCreateTitle: 'Yeni profil oluştur',
+  profileModalEditTitle: 'Profili düzenle',
+  profileNameLabel: 'Profil adı',
+  profileNamePlaceholder: 'örn. Kişisel, Spor, İş',
+  profileEmojiLabel: 'Emoji',
+  profileColorLabel: 'Renk',
+  profileErrNameRequired: 'Lütfen profil için bir ad girin.',
+  profileSwitcherTitle: 'Profiller',
+  profileActiveLabel: 'Aktif',
+  profileAllProfilesBtn: 'Tüm profilleri göster',
+  profileRenameEditAria: 'Profili düzenle',
+  profileDeleteBtn: 'Profili sil',
+  profileDeleteConfirmTitle: (n) => `“${n}” profili kalıcı olarak silinsin mi?`,
+  profileDeleteConfirmDesc: 'Bu profildeki tüm alışkanlıklar, bloklar ve geçmiş kalıcı olarak silinecektir.',
+  toastProfileCreated: (n) => `“${n}” profili oluşturuldu`,
+  toastProfileUpdated: (n) => `“${n}” profili güncellendi`,
+  toastProfileDeleted: (n) => `“${n}” profili silindi`,
+  toastProfileSwitched: (n) => `Profil değiştirildi: ${n}`,
+  activeProfileLabel: 'Aktif profil',
+  switchProfileBtn: 'Profil değiştir',
 };
 
 /** Helper to derive concise localized packs over EN defaults so every key is guaranteed present */

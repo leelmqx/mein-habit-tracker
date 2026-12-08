@@ -3,8 +3,10 @@ import {
   AlertCircle,
   Check,
   ChevronDown,
+  Cloud,
   Download,
   Globe,
+  LogOut,
   Pipette,
   Plus,
   RotateCcw,
@@ -23,6 +25,7 @@ import type {
   Habit,
   HabitCategory,
   HabitLogs,
+  UserProfile,
 } from '../types';
 import { playTimerCompleteChime, primeAudioContext, triggerHaptic } from '../utils/audio';
 import {
@@ -43,6 +46,8 @@ interface SettingsViewProps {
   logs: HabitLogs;
   settings: AppSettings;
   categories: HabitCategory[];
+  activeProfile: UserProfile;
+  userEmail: string | null;
   t: TranslationStrings;
   onUpdateSettings: (next: AppSettings) => void;
   onAddCategory: (name: string, color: string) => HabitCategory;
@@ -52,6 +57,8 @@ interface SettingsViewProps {
   onImportBackup: (payload: BackupPayload) => void;
   onResetAllData: () => void;
   onRestoreStarterHabits: () => void;
+  onOpenProfileSwitcher: () => void;
+  onSignOut: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -59,6 +66,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   logs,
   settings,
   categories,
+  activeProfile,
+  userEmail,
   t,
   onUpdateSettings,
   onAddCategory,
@@ -68,6 +77,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onImportBackup,
   onResetAllData,
   onRestoreStarterHabits,
+  onOpenProfileSwitcher,
+  onSignOut,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [backupFeedback, setBackupFeedback] = useState<{
@@ -166,6 +177,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Account, Active Profile & Cloud Sync Card */}
+        <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6 lg:col-span-2">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3 min-w-0">
+              <span
+                className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 text-xl select-none"
+                style={{
+                  backgroundColor: `${activeProfile.color}22`,
+                  borderColor: activeProfile.color,
+                }}
+                aria-hidden="true"
+              >
+                {activeProfile.emoji}
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-[#F4F6F8]">
+                  {t.accountCardTitle}
+                </h2>
+                <p className="mt-0.5 text-sm text-[#98A2B3]">{t.accountCardDesc}</p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#D0D5DD]">
+                  <span>
+                    {t.activeProfileLabel}:{' '}
+                    <span className="font-semibold text-[#F4F6F8]">{activeProfile.name}</span>
+                  </span>
+                  {userEmail && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate text-[#98A2B3]">{userEmail}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenProfileSwitcher}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-[#1C2029] px-4 text-sm font-semibold text-[#F4F6F8] transition-colors hover:border-[#C4F82A]/45 hover:text-[#C4F82A] active:scale-[0.98] whitespace-nowrap"
+              >
+                <Cloud className="h-4 w-4 text-[#C4F82A]" aria-hidden="true" />
+                <span>{t.switchProfileBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/[0.14] bg-[#1C2029] px-4 text-sm font-semibold text-[#F4F6F8] transition-colors hover:border-[#FB7185]/40 hover:text-[#FB7185] active:scale-[0.98] whitespace-nowrap"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>{t.signOutBtn}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Alphabetically Sorted 20-Language Selector Card */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#14171D] p-5 sm:p-6 lg:col-span-2">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
